@@ -1,0 +1,41 @@
+# Contributing
+
+NXC is in an early architecture phase. Contributions should prioritize correctness, clarity, portability, and security.
+
+## Before contributing
+
+- Read the [README](README.md).
+- Read the [architecture](docs/architecture.md).
+- Read the [threat model](docs/threat-model.md).
+- Check the [format draft](docs/format-v1-draft.md) before proposing container behavior.
+
+## Engineering rules
+
+1. Do not implement custom cryptographic primitives.
+2. Do not change cryptographic parameters or constructions without documenting the security and compatibility impact.
+3. Keep parsing bounded. Validate untrusted lengths and parameters before allocation.
+4. Authenticate encrypted data before decompression or publication.
+5. Add tests for both successful behavior and failure behavior.
+6. Avoid logging passwords, keys, plaintext secrets, or sensitive metadata.
+7. Preserve CPU-only functionality when adding acceleration.
+8. Document platform-specific assumptions and fallback behavior.
+9. Never claim a feature is secure solely because it uses a recognized algorithm.
+
+## Changes to the format
+
+Changes affecting bytes on disk, cryptographic AAD, key derivation, nonce handling, record framing, or compatibility must be documented in the format specification and reviewed before implementation.
+
+Until the format is frozen, all proposed layouts are experimental and may change.
+
+## Pull requests
+
+A good pull request should include:
+
+- Motivation and scope.
+- Design explanation.
+- Tests and test results.
+- Compatibility impact.
+- Security implications.
+- Known limitations.
+
+Small, reviewable changes are preferred over large changes that combine unrelated features.
