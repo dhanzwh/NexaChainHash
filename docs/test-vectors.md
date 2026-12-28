@@ -179,7 +179,11 @@ Before format freeze:
 - Test-vector updates MUST identify the specification revision they validate.
 - Any change to cryptographic inputs, serialization, or canonicalization MUST produce a new vector revision rather than silently changing an existing expected value.
 
-## 7. Completion gate
+## 7. Published initial fixtures
+
+Initial deterministic primitive and DATA-record fixtures are published in [test-vectors-v1.md](test-vectors-v1.md). They cover an Argon2id test profile, HKDF-SHA-512, XChaCha20-Poly1305, the fixed header/key-wrap path, and one authenticated stored DATA record. They are not a complete archive fixture and have not yet been independently reproduced. The remaining completion requirements below still apply.
+
+## 8. Completion gate
 
 Alpha 0.02 test-vector work is complete only when:
 
