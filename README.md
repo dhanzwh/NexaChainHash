@@ -38,7 +38,7 @@ The repository now contains an experimental Python CLI:
 - `nxc create`: create an encrypted archive.
 - `nxc list`: authenticate and list protected metadata.
 - `nxc verify`: authenticate metadata and every DATA chunk.
-- `nxc extract`: safely extract authenticated files without implicit overwrite.
+- `nxc extract`: extract authenticated files with per-file temporary staging and no-overwrite publication.
 
 See [CLI installation and usage](docs/cli.md). The CLI prompts without echo for each operation and does not accept passwords through command-line arguments or save credentials. Python 3.13+ with Unicode 15.1.0 data, `argon2-cffi` 25.1.0, and native libsodium/libzstd libraries are required.
 

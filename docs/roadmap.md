@@ -51,6 +51,7 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 - [x] Add and execute Windows CI tests for junctioned destination roots/ancestors, source trees, and archive-output parents (run `52327242498`). Expand coverage to other reparse-point types and dangling targets where feasible.
 - [x] Add and execute a controlled POSIX parent-replacement test proving an already-open directory handle does not redirect publication to a newly inserted symlink (assertion correction verified in run `52323860037`).
 - [x] Use same-directory temporary files and no-overwrite hard-link publication for POSIX archive output and extraction; tests reject symlinked output parents and leaves (run `52327242498`).
+- [x] Clarify and test the per-file atomicity boundary: a file with a failed DATA authentication is not published, but previously completed files are not rolled back.
 - [ ] Review directory fsync durability, metadata restoration, crash behavior, and cleanup after failures.
 - [ ] Update threat model and CLI limitations to match demonstrated guarantees only.
 

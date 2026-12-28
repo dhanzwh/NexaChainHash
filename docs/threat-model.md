@@ -30,7 +30,7 @@ The attacker may have substantial CPU, GPU, and specialized hardware resources a
 | Header modification | Authenticate security-critical header fields |
 | Malformed archive | Reject safely with strict bounds and resource limits |
 | Decompression bomb | Enforce output, ratio, nesting, and resource limits |
-| Partial extraction | Avoid publishing incomplete or unauthenticated output |
+| Per-file partial output | Do not publish an individual file until all of its chunks authenticate; whole-archive rollback is not guaranteed |
 
 ## 4. Out of scope
 
@@ -42,6 +42,7 @@ The initial design does not claim to defend against:
 - All physical, timing, cache, power, or other side-channel attacks.
 - Weak or reused passwords.
 - Destruction or denial of access to the archive.
+- Automatic rollback of files already published if a later file or filesystem operation fails during extraction. NXC stages and publishes each file atomically, but the complete multi-file extraction is not one transaction.
 - A concurrent hostile process that can modify the extraction destination tree while extraction is running. POSIX directory-handle traversal reduces pathname-redirection exposure but is not a complete race-free sandbox. Windows currently performs path-based checks, including static reparse-point/junction detection, and remains vulnerable to concurrent replacement.
 - A concurrent hostile process that can replace or mutate the source directory tree during archive creation. POSIX source directories are enumerated through opened directory descriptors with no-follow child opens and identity checks; regular files are subsequently opened with no-follow semantics and checked against enumeration identity. This narrows directory-component replacement races, but path-based file reopening and later filesystem mutation are not a complete snapshot guarantee. Windows source enumeration remains path-based; static reparse points are rejected, but concurrent replacement is not prevented. POSIX archive output publication is anchored to an opened parent directory handle; Windows output-parent checks remain preflight-only.
 - Traffic analysis or all inference from archive size and access patterns.
@@ -75,7 +76,7 @@ KDF resource ceilings must be checked before running Argon2id. Decompression mus
 5. No manifest is trusted until authenticated.
 6. Unknown or unsupported cryptographic suites fail closed.
 7. KDF parameters are bounded before expensive work.
-8. Extraction does not publish partial output as a successful file.
+8. Each extracted file is staged in a temporary file and published only after all of that file's chunks authenticate. Extraction is not atomic across the entire archive; earlier files may remain if a later file fails.
 9. POSIX extraction, source-directory enumeration, and archive-output publication use opened directory descriptors and no-follow operations where available, but these are not a complete race-free guarantee against every concurrent filesystem interference. Windows reparse-point detection is preflight-only and does not prevent a concurrent replacement.
 10. Secret keys and password material are not written to logs.
 11. The project makes no “unbreakable” or government-proof security claim.
