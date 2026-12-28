@@ -1,6 +1,6 @@
 # NXC v1 Container Format Specification
 
-**Status:** Alpha 0.07 normative design candidate  
+**Status:** Alpha 0.08 normative design candidate  
 **Document version:** 0.2.0  
 **Stability:** NOT FROZEN. This is an implementation target for review, not an interoperability guarantee.
 
@@ -62,6 +62,29 @@ Argon2id derives a 32-byte KEK. XChaCha20-Poly1305 wraps the master key:
 
 The wrapped output is 32 ciphertext bytes followed by a 16-byte tag. A wrong password, modified authenticated header, or corrupted wrapped key MUST fail authentication. A generic error such as “Incorrect password or damaged archive” SHOULD be used.
 
+### 3.2 Password rotation and mutable password-envelope fields
+
+Header offsets 24–51 (Argon2id memory, passes, lanes, and password salt) and 68–139 (wrap nonce and wrapped master-key ciphertext/tag) form the **mutable password envelope**. Format version, header length, flags, suite/KDF identifiers, and archive ID are immutable for an existing archive. Password rotation MUST preserve the archive ID and exact 32-byte master key.
+
+A password-rotation operation MUST:
+1. Acquire an exclusive cooperative lock on the source archive and retain a stable open handle. If the implementation cannot prevent concurrent writers or detect source replacement/modification, it MUST refuse in-place rotation.
+2. Validate the old header and KDF parameters against local resource ceilings before running Argon2id. Derive the old KEK and authenticate/unwrap the master key. Authentication failure MUST abort without modifying the source.
+3. Authenticate and structurally validate the complete source archive, including every DATA, MANIFEST, and FOOTER record, manifest-to-record cross-reference, footer counts/offsets, and final EOF. A truncated or damaged source MUST NOT be republished under a new password.
+4. Normalize the new password using Unicode 15.1.0 NFC and UTF-8 rules. Generate a fresh 16-byte salt and 24-byte wrap nonce with the OS CSPRNG. Select supported KDF parameters within reader limits.
+5. Derive a new KEK and wrap the exact same master key. Construct a new 140-byte header, preserving immutable fields and archive ID while replacing mutable password-envelope fields. Authenticate the new wrapped key by unwrapping it again with the new KEK before publication.
+6. Create a uniquely named temporary file in the source archive's directory using exclusive creation, restrictive permissions, and no symlink following. Write the new 140-byte header, then copy every byte from source offset 140 through EOF without cryptographic re-encryption or modification.
+7. Verify the temporary record stream is byte-for-byte identical to the source record stream and validate the temporary archive in full using the new password. Preserve security-relevant filesystem permissions/ACLs where supported; if they cannot be preserved safely, refuse in-place replacement.
+8. Flush temporary-file contents and required metadata to stable storage using the platform's documented file-sync primitive. Only then attempt atomic replacement of the source pathname by the temporary file on the same filesystem.
+9. Where supported, sync the containing directory after replacement. If replacement succeeds but directory sync fails, report that the new archive is published but crash durability is uncertain; do not attempt unsafe rollback.
+
+Password rotation MUST NOT rewrite, decrypt-and-re-encrypt, recompress, reorder, or otherwise alter any record byte after the 140-byte header. This is a full physical copy of the encrypted record stream, so temporary free space approximately equal to the archive size is required.
+
+If the platform cannot provide atomic same-filesystem replacement with the required safety semantics, in-place rotation MUST fail without changing the source. An explicit alternate-output operation MAY be offered: it MUST create a new destination without overwriting an existing file, fully validate and sync it, and leave the original untouched. It MUST NOT silently fall back to a non-atomic overwrite.
+
+Temporary files MUST never be automatically promoted during startup or recovery. An interrupted operation before replacement leaves the original authoritative; an abandoned temporary file is uncommitted and may only be removed after safe identity/type checks. A crash during/after atomic replacement may leave either the old or new pathname binding depending on filesystem durability, but either published archive MUST remain independently valid. A post-replacement durability error MUST be reported distinctly from a pre-publication failure.
+
+The operation MUST hold the source lock through final source-identity/change checks and replacement. Implementations MUST detect source size or identity changes and MUST abort before replacement if the locked source no longer matches the validated input. Advisory locks coordinate cooperating processes only; they do not defend against privileged processes or filesystems that ignore the locking contract.
+
 ## 4. KDF profile and resource limits
 
 Initial balanced profile candidate:
@@ -106,7 +129,7 @@ Each record has a 76-byte header followed by ciphertext and a 16-byte tag. There
 | 44 | 8 | Payload length |
 | 52 | 24 | Nonce |
 
-Ciphertext length equals payload length. AAD is the exact concatenation of header bytes 0–67 and the complete 76-byte record header. The nonce is therefore authenticated as stored and is also passed as the AEAD nonce.
+Ciphertext length equals payload length. Record AAD is the concatenation of fixed-header bytes 0–23, fixed-header bytes 52–67 (archive ID), and the complete 76-byte record header. Password-specific KDF parameters and salt (bytes 24–51), wrap nonce, and wrapped-key material (bytes 68–139) are excluded so password rotation can replace the password envelope without invalidating records. The archive ID and all record framing fields remain authenticated. The record nonce is authenticated as stored and is also passed as the AEAD nonce.
 
 ### 6.1 Record types
 

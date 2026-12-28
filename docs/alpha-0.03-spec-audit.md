@@ -145,3 +145,14 @@ The specification now has a strict candidate JSON schema and numeric-validation 
 ## 8. Alpha 0.07 audit update
 
 The candidate path policy now pins Unicode 15.1.0 normalization and default full case folding, rejects a conservative set of cross-platform hazardous names, and defines deterministic collision and hierarchy checks. The README and contribution guidance establish a headless CLI testing target for Windows, Linux, macOS, and Android Termux. No executable path-validation code or cross-platform tests exist yet. A03-04 is therefore **specified but not independently verified**.
+
+
+## 9. Alpha 0.08 audit update
+
+The earlier record-AAD definition bound fixed-header bytes 0–67, including password salt and Argon2id parameters. Replacing those fields would invalidate every DATA, MANIFEST, and FOOTER tag, contradicting master-key rewrapping without content re-encryption.
+
+Alpha 0.08 corrects candidate record AAD to bind fixed-header bytes 0–23, archive ID bytes 52–67, and the complete 76-byte record header. Password-envelope fields are excluded from record AAD; wrapped-master-key AAD remains bytes 0–67 and is recomputed during rotation.
+
+The candidate rotation procedure requires full source authentication, a stable locked source, a same-directory exclusive temporary file, byte-for-byte copying of the encrypted record stream, validation under the new password, file synchronization, and atomic replacement. It defines fail-safe behavior where atomic replacement is unavailable and forbids automatic promotion of abandoned temporary files.
+
+**A03-05 status: specified at candidate level, not implemented or platform-verified.** The revised record-AAD rule changes the earlier DATA-record fixture's AAD. That fixture is marked stale pending regeneration and independent reproduction. No crash-injection or filesystem durability tests have been run.

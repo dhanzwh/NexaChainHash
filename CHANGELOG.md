@@ -2,19 +2,39 @@
 
 All notable project changes are recorded here.
 
-## Next planned upgrade: Alpha 0.08
+## [Alpha 0.08] - 2026-12-28
 
-**Planned feature: Crash-safe password rotation**
+### Added
+- Defined password rotation as rewrapping the same master key under a fresh password salt, wrap nonce, and supported Argon2id profile.
+- Defined crash-safe rotation through a same-directory temporary archive, full source and destination validation, byte-for-byte encrypted record-stream copying, file synchronization, and atomic replacement where supported.
+- Defined interruption recovery, abandoned temporary-file handling, source locking/change detection, filesystem metadata preservation, and explicit alternate-output behavior when atomic replacement is unavailable.
+- Corrected record AAD to bind immutable header identity fields and archive ID while excluding mutable password-envelope fields, allowing password rotation without invalidating existing record tags.
+- Added headless cross-platform crash-interruption and recovery test requirements.
 
-- Rewrap the existing 32-byte master key under a new password and fresh KDF salt/nonce.
-- Preserve the encrypted record stream byte-for-byte; password rotation must not cryptographically re-encrypt archive contents.
-- Specify same-directory temporary-file construction, complete-file validation, flush/sync ordering, and atomic replacement where the platform guarantees it.
-- Define interruption recovery: the original remains authoritative until replacement; incomplete temporary files are never auto-promoted.
-- Require fail-safe behavior when atomic replacement or required durability guarantees are unavailable, with an explicit alternate-output path.
-- Define source locking/change detection and verification of the new wrapped master key before publication.
-- Add headless interruption/recovery tests for Windows, Linux, macOS, and Android Termux.
+### Changed
+- Marked the old DATA-record fixture as stale because it uses the superseded record-AAD construction.
+- Updated architecture, README, roadmap, and audit documentation.
 
-This is a plan only. Alpha 0.08 is not implemented or released by this entry.
+### Not implemented or verified
+- No password-rotation implementation, parser, writer, or CLI.
+- No regenerated current DATA-record fixture or independent reproduction.
+- No crash-injection or filesystem atomicity/durability tests on Windows, Linux, macOS, or Android Termux.
+- No production security or cross-platform compatibility claim.
+
+
+## Next planned upgrade: Alpha 0.09
+
+**Planned feature: Independent test-vector reproduction and complete archive fixture**
+
+- Regenerate the DATA-record fixture using the Alpha 0.08 record-AAD construction.
+- Independently reproduce Argon2id, HKDF-SHA-512, XChaCha20-Poly1305, header, and DATA-record fixtures with a second implementation.
+- Add a complete canonical MANIFEST and FOOTER archive fixture with exact offsets, sequences, and record counts.
+- Add negative vectors for malformed JCS, record substitution/reordering, truncation, trailing bytes, and footer inconsistencies.
+- Record exact tool/library versions and reproducible generation instructions.
+
+Alpha 0.08 also corrects record AAD: the earlier construction authenticated password-specific salt/KDF fields and could not support rewrapping without changing record tags. The update binds immutable header identity fields instead and marks the old DATA-record fixture stale pending regeneration.
+
+This is a plan only. Alpha 0.09 is not implemented or released by this entry.
 
 
 ## [Alpha 0.07] - 2026-12-28
