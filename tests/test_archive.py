@@ -430,3 +430,56 @@ def test_create_rejects_source_replaced_with_symlink_after_enumeration(tmp_path,
 
     assert swapped
     assert not archive.exists()
+
+
+
+def test_create_rejects_regular_source_replacement_after_enumeration(tmp_path, monkeypatch):
+    import nxc.archive as archive_module
+
+    source = tmp_path / "source.txt"
+    replacement = tmp_path / "replacement.txt"
+    source.write_text("original source", encoding="utf-8")
+    replacement.write_text("different source", encoding="utf-8")
+    archive = tmp_path / "regular-source-swap.nxc"
+
+    original_open = archive_module._open_source_file
+    swapped = False
+
+    def replace_before_open(path, expected_identity):
+        nonlocal swapped
+        if not swapped:
+            path.unlink()
+            replacement.rename(path)
+            swapped = True
+        return original_open(path, expected_identity)
+
+    monkeypatch.setattr(archive_module, "_open_source_file", replace_before_open)
+    with pytest.raises(ArchiveError, match="input changed during archive creation"):
+        create_archive(archive, [source], PASSWORD, kdf_profile=(65536, 2, 1))
+
+    assert swapped
+    assert not archive.exists()
+
+
+def test_create_rejects_source_modified_while_being_read(tmp_path, monkeypatch):
+    import nxc.archive as archive_module
+
+    source = tmp_path / "changing.bin"
+    source.write_bytes(b"A" * (1024 * 1024))
+    archive = tmp_path / "changing-source.nxc"
+    original_compress = archive_module.zstd_codec.compress
+    changed = False
+
+    def mutate_after_read(data, level=3):
+        nonlocal changed
+        if not changed:
+            source.write_bytes(b"B" * (1024 * 1024))
+            changed = True
+        return original_compress(data, level)
+
+    monkeypatch.setattr(archive_module.zstd_codec, "compress", mutate_after_read)
+    with pytest.raises(ArchiveError, match="input changed while being archived"):
+        create_archive(archive, [source], PASSWORD, kdf_profile=(65536, 2, 1))
+
+    assert changed
+    assert not archive.exists()
