@@ -6,7 +6,7 @@ This is the authoritative task tracker. It separates verified work from active e
 
 **Overall status:** Experimental CLI and candidate archive format. Not production-secure, not independently audited, and not frozen.
 
-**Latest completed full test evidence:** run `52327585101` (commit `b6e4c9b`) passed on Ubuntu and Windows. Ubuntu: 73 Python tests passed, 4 skipped. Windows: 70 passed, 7 skipped. The independent Go reference tests passed on both platforms. This run includes POSIX source/output symlink protections, Windows source/output junction checks, source replacement tests, Zstandard frame/window validation, writer-side aggregate input-budget checks, streamed POSIX source enumeration, and a source-entry memory cap. Subsequent documentation updates are still going through CI.
+**Latest completed full test evidence:** run `52328705119` (commit `e0e8b06`) passed on Ubuntu and Windows. Ubuntu: 75 Python tests passed, 4 skipped. Windows: 71 passed, 8 skipped. The independent Go reference tests passed on both platforms. This run covers POSIX source/output parent-swap defenses, Windows source/output junction checks, source replacement tests, Zstandard frame/window validation, writer-side aggregate input-budget checks, streamed POSIX source enumeration, source-entry memory bounds, and the per-file extraction atomicity regression. The Ubuntu fuzz-smoke job also completed successfully.
 - macOS: not currently in the CI matrix and not verified.
 - Android Termux: not yet tested on a real device.
 
@@ -50,7 +50,7 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 - [ ] Decide whether unsupported or insufficiently safe filesystem/platform combinations should fail closed.
 - [x] Add and execute Windows CI tests for junctioned destination roots/ancestors, source trees, and archive-output parents (run `52327242498`). Expand coverage to other reparse-point types and dangling targets where feasible.
 - [x] Add and execute a controlled POSIX parent-replacement test proving an already-open directory handle does not redirect publication to a newly inserted symlink (assertion correction verified in run `52323860037`).
-- [x] Use same-directory temporary files and no-overwrite hard-link publication for POSIX archive output and extraction; tests reject symlinked output parents and leaves (run `52327242498`).
+- [x] Use same-directory temporary files and no-overwrite hard-link publication for POSIX archive output and extraction; tests reject symlinked output parents/leaves and detect a parent swap during archive creation (run `52328705119`).
 - [x] Clarify and test the per-file atomicity boundary: a file with a failed DATA authentication is not published, but previously completed files are not rolled back (run `52328269386`).
 - [ ] Review directory fsync durability, metadata restoration, crash behavior, and cleanup after failures.
 - [ ] Update threat model and CLI limitations to match demonstrated guarantees only.

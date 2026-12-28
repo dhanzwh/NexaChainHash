@@ -42,7 +42,7 @@ The repository now contains an experimental Python CLI:
 
 See [CLI installation and usage](docs/cli.md). The CLI prompts without echo for each operation and does not accept passwords through command-line arguments or save credentials. Python 3.13+ with Unicode 15.1.0 data, `argon2-cffi` 25.1.0, and native libsodium/libzstd libraries are required.
 
-The current GitHub Actions matrix runs on Ubuntu and Windows. The latest completed full test run ([CI run 52327585101](https://github.com/dhanzwh/NexaChainHash/actions/runs/52327585101), commit `b6e4c9b`) passed on both platforms: Ubuntu reported 73 Python tests passed and 4 skipped; Windows reported 70 passed and 7 skipped. The independent Go reference tests also passed on both platforms. The run includes streamed POSIX source enumeration and an explicit cap on collected source entries. Documentation updates after this run are still going through CI. macOS is not in the active matrix and is not verified. Android Termux has not yet been tested on a real device.
+The current GitHub Actions matrix runs on Ubuntu and Windows. The latest completed full test run ([CI run 52328705119](https://github.com/dhanzwh/NexaChainHash/actions/runs/52328705119), commit `e0e8b06`) passed on both platforms: Ubuntu reported 75 Python tests passed and 4 skipped; Windows reported 71 passed and 8 skipped. The independent Go reference tests also passed on both platforms. This run covers POSIX source enumeration, source/output parent-swap defenses, archive resource ceilings, and per-file extraction atomicity. The Ubuntu fuzz-smoke job also completed successfully. macOS is not in the active matrix and is not verified. Android Termux has not yet been tested on a real device.
 
 ## Security and compatibility status
 
