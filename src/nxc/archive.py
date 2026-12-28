@@ -10,6 +10,8 @@ from . import zstd_codec
 
 KDF_MEMORY=262144; KDF_PASSES=3; KDF_LANES=4; CHUNK_SIZE=4*1024*1024
 MAX_LOCAL_EXTRACT_BYTES=1 << 40
+MAX_LOCAL_RECORDS=1_000_000
+MAX_LOCAL_ENTRIES=1_000_000
 
 class ArchiveError(Exception): pass
 
@@ -142,6 +144,23 @@ def _walk_inputs(sources):
     return sorted(entries,key=lambda x:x[0].encode('utf-8'))
 
 
+def _validate_input_limits(entries):
+    if len(entries) > MAX_LOCAL_ENTRIES:
+        raise ArchiveError("local file-count limit exceeded")
+    total_size = 0
+    estimated_records = 0
+    for _, _, kind, identity in entries:
+        if kind != "file":
+            continue
+        size = identity[2]
+        total_size += size
+        estimated_records += (size + CHUNK_SIZE - 1) // CHUNK_SIZE
+        if total_size > MAX_LOCAL_EXTRACT_BYTES:
+            raise ArchiveError("input exceeds the local 1 TiB archive budget")
+        if estimated_records > MAX_LOCAL_RECORDS:
+            raise ArchiveError("input exceeds the local DATA record-count limit")
+
+
 def _open_source_file(src, expected_identity):
     flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
     if os.name == "posix":
@@ -178,6 +197,7 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
                 raise ArchiveError("output parent contains a non-directory")
     entries=_walk_inputs(sources)
     if not entries: raise ArchiveError('no input files')
+    _validate_input_limits(entries)
     pw=bytearray(normalize_password(password))
     master=bytearray(secrets.token_bytes(32)); salt=secrets.token_bytes(16); aid=secrets.token_bytes(16); wrap_nonce=secrets.token_bytes(24)
     parent_fd=None; tmp_name=None; tmp_path=None; fd=None; tmp_created=False
@@ -214,7 +234,7 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
             header=pack_header(memory_kib,passes,lanes,salt,aid,wrap_nonce,wrapped)
             f.write(header)
             data_key,manifest_key,footer_key=_keys(bytes(master),aid)
-            manifest_files=[]; seq=0
+            manifest_files=[]; seq=0; total_bytes_read=0
             for path,src,kind,source_identity in entries:
                 st=src.lstat(); oid=secrets.token_bytes(16)
                 item={'id':oid.hex(),'path':path,'kind':kind,'size':str(st.st_size if kind=='file' else 0),
@@ -230,6 +250,11 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
                                 after=os.fstat(inp.fileno())
                                 break
                             bytes_read += len(plain)
+                            total_bytes_read += len(plain)
+                            if total_bytes_read > MAX_LOCAL_EXTRACT_BYTES:
+                                raise ArchiveError('input exceeds the local 1 TiB archive budget')
+                            if seq >= MAX_LOCAL_RECORDS:
+                                raise ArchiveError('input exceeds the local DATA record-count limit')
                             compressed=zstd_codec.compress(plain,3)
                             if len(compressed) <= MAX_PAYLOAD and len(compressed) < len(plain):
                                 codec=1; payload=compressed
@@ -306,7 +331,7 @@ def _scan(path, password: str):
             expected+=1
             if rec.nonce in nonces[rec.kind]: raise ArchiveError('duplicate nonce under record key')
             nonces[rec.kind].add(rec.nonce)
-            if len(nonces[rec.kind]) > 1_000_000: raise ArchiveError('local record-count limit exceeded')
+            if len(nonces[rec.kind]) > MAX_LOCAL_RECORDS: raise ArchiveError('local record-count limit exceeded')
             if rec.kind==1:
                 if manifest_rec or footer_rec: raise ArchiveError('DATA record after metadata')
                 records.append(rec)
