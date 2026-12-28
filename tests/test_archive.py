@@ -173,3 +173,75 @@ def test_canonical_json_requires_bytes():
 
     with pytest.raises(FormatError):
         parse_canonical_json('{"schema":1}')
+
+
+@pytest.mark.parametrize("record_offset,sequence", [
+    (140, 1),  # First DATA record must be sequence zero.
+    (250, 3),  # MANIFEST must immediately follow the DATA sequence.
+])
+def test_scan_rejects_non_contiguous_record_sequences(tmp_path, record_offset, sequence):
+    from nxc.archive import inspect_archive
+
+    fixture = Path(__file__).parent / "fixtures" / "nxc-v1-complete.bin"
+    raw = bytearray(fixture.read_bytes())
+    raw[record_offset + 4:record_offset + 12] = sequence.to_bytes(8, "little")
+    damaged = tmp_path / "sequence-gap.nxc"
+    damaged.write_bytes(raw)
+
+    with pytest.raises(ArchiveError, match="non-contiguous record sequence"):
+        inspect_archive(damaged, PASSWORD)
+
+
+def test_scan_rejects_duplicate_manifest_record_type(tmp_path):
+    from nxc.archive import inspect_archive
+
+    fixture = Path(__file__).parent / "fixtures" / "nxc-v1-complete.bin"
+    raw = bytearray(fixture.read_bytes())
+    # The final FOOTER is changed to a second MANIFEST. Its framing remains valid.
+    raw[600] = 2
+    damaged = tmp_path / "duplicate-manifest.nxc"
+    damaged.write_bytes(raw)
+
+    with pytest.raises(ArchiveError, match="duplicate or misplaced MANIFEST"):
+        inspect_archive(damaged, PASSWORD)
+
+
+@pytest.mark.parametrize(("field", "bad_value"), [
+    ("data_record_count", "2"),
+    ("manifest_sequence", "2"),
+    ("manifest_offset", "251"),
+    ("total_record_count", "4"),
+    ("schema", 2),
+])
+def test_scan_rejects_authenticated_but_inconsistent_footer(tmp_path, field, bad_value):
+    import json
+    from nxc.archive import inspect_archive
+    from nxc.crypto import argon2id, aead_decrypt, aead_encrypt, hkdf_sha512
+    from nxc.format import canonical_json, unpack_header, unpack_record
+
+    fixture = Path(__file__).parent / "fixtures" / "nxc-v1-complete.bin"
+    raw = bytearray(fixture.read_bytes())
+    header = unpack_header(bytes(raw[:140]))
+    kek = argon2id(PASSWORD.encode("utf-8"), header["salt"],
+                   header["memory"], header["passes"], header["lanes"])
+    master = aead_decrypt(kek, header["nonce"], header["wrapped"], header["prefix"])
+    footer_key = hkdf_sha512(master, header["archive_id"], b"NXC-v1/footer")
+
+    footer_offset = 600
+    footer_header = bytes(raw[footer_offset:footer_offset + 76])
+    record = unpack_record(footer_header, footer_offset, footer_offset + 76)
+    encrypted = bytes(raw[record.payload_offset:record.payload_offset + record.payload_length + 16])
+    footer = json.loads(aead_decrypt(
+        footer_key, record.nonce, encrypted, header["prefix"] + footer_header
+    ))
+    footer[field] = bad_value
+    replacement = aead_encrypt(
+        footer_key, record.nonce, canonical_json(footer), header["prefix"] + footer_header
+    )
+    assert len(replacement) == record.payload_length + 16
+    raw[record.payload_offset:record.payload_offset + len(replacement)] = replacement
+
+    damaged = tmp_path / f"footer-{field}.nxc"
+    damaged.write_bytes(raw)
+    with pytest.raises(ArchiveError, match="FOOTER fields do not match scanned archive"):
+        inspect_archive(damaged, PASSWORD)
