@@ -13,6 +13,7 @@ import atheris
 
 with atheris.instrument_imports():
     from nxc.format import FormatError, parse_canonical_json, unpack_header, unpack_record
+    from nxc.archive import ArchiveError, _validate_manifest
 
 
 def TestOneInput(data: bytes) -> None:
@@ -20,10 +21,11 @@ def TestOneInput(data: bytes) -> None:
         lambda: unpack_header(data),
         lambda: unpack_record(data, 0, 76),
         lambda: parse_canonical_json(data),
+        lambda: _validate_manifest(parse_canonical_json(data), bytes(16), []),
     ):
         try:
             parser()
-        except FormatError:
+        except (FormatError, ArchiveError):
             pass
 
 
