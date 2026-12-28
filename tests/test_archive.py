@@ -695,3 +695,16 @@ def test_create_input_budget_rejects_excessive_entry_count():
     entries = [entry] * (MAX_LOCAL_ENTRIES + 1)
     with pytest.raises(ArchiveError, match="local file-count limit"):
         _validate_input_limits(entries)
+
+
+
+def test_manifest_reader_rejects_excessive_entry_count():
+    from nxc.archive import _validate_manifest, MAX_LOCAL_ENTRIES
+
+    manifest = {
+        "schema": 1,
+        "archive_id": bytes(16).hex(),
+        "files": [None] * (MAX_LOCAL_ENTRIES + 1),
+    }
+    with pytest.raises(ArchiveError, match="file-count limit exceeded"):
+        _validate_manifest(manifest, bytes(16), [])
