@@ -358,5 +358,5 @@ def test_extract_parent_swap_after_open_does_not_redirect_file(tmp_path, sample,
     # its pathname was replaced, not into the symlink target.
     assert (moved_parent / "hello.txt").is_file()
     assert (moved_parent / "hello.txt").read_text(encoding="utf-8") == (
-        "NXC round-trip test\\n" * 1000
+        "NXC round-trip test\n" * 1000
     )
