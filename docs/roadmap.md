@@ -6,7 +6,7 @@ This is the authoritative task tracker. It separates verified work from active e
 
 **Overall status:** Experimental CLI and candidate archive format. Not production-secure, not independently audited, and not frozen.
 
-**Latest completed full test evidence:** run `52327428685` (commit `5399876`) passed on Ubuntu and Windows. Ubuntu: 73 Python tests passed, 4 skipped. Windows: 70 passed, 7 skipped. The independent Go reference tests passed on both platforms. This run includes POSIX source/output symlink protections, Windows source/output junction checks, source replacement tests, Zstandard frame/window validation, and writer-side aggregate input-budget checks. Later commits adding streaming source enumeration and its memory cap are still pending their own completed runs.
+**Latest completed full test evidence:** run `52327585101` (commit `b6e4c9b`) passed on Ubuntu and Windows. Ubuntu: 73 Python tests passed, 4 skipped. Windows: 70 passed, 7 skipped. The independent Go reference tests passed on both platforms. This run includes POSIX source/output symlink protections, Windows source/output junction checks, source replacement tests, Zstandard frame/window validation, writer-side aggregate input-budget checks, streamed POSIX source enumeration, and a source-entry memory cap. Subsequent documentation updates are still going through CI.
 - macOS: not currently in the CI matrix and not verified.
 - Android Termux: not yet tested on a real device.
 
