@@ -184,7 +184,7 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
                 pass
             else:
                 raise ArchiveError('output already exists; refusing to overwrite')
-            flags=os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+            flags=os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
             for _ in range(16):
                 tmp_name=f".nxc-{secrets.token_hex(12)}.tmp"
                 try:
