@@ -129,6 +129,6 @@ The byte-level candidate is documented in [format-v1-spec.md](format-v1-spec.md)
 
 ## 12. Current implementation notes
 
-The first executable implementation is a Python command-line prototype using `argon2-cffi` for Argon2id and native libsodium/libzstd libraries through narrow `ctypes` adapters for XChaCha20-Poly1305 and Zstandard. It implements create, list, verify, and extract operations with per-operation no-echo password prompts. The parser applies local caps of 1,000,000 records and 250,000 manifest entries, a 512 MiB Argon2 memory ceiling, and a 1 TiB aggregate file-data budget.
+The first executable implementation is a Python command-line prototype using `argon2-cffi` for Argon2id and native libsodium/libzstd libraries through narrow `ctypes` adapters for XChaCha20-Poly1305 and Zstandard. It implements create, list, verify, and extract operations with per-operation no-echo password prompts. The parser applies local caps of 262,144 DATA records and 250,000 manifest entries, a 512 MiB Argon2 memory ceiling, and a 1 TiB aggregate file-data budget.
 
 The implementation is not a format freeze. The current test vectors have not been independently reproduced, the full archive fixture is pending, and cross-platform native-library and filesystem behavior remains to be tested. See [CLI limitations](cli.md).
