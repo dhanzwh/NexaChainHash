@@ -250,11 +250,21 @@ def _read_data(f,h,rec,key):
     try: return zstd_codec.decompress(compressed,rec.plain_length)
     except Exception as e: raise ArchiveError(f'invalid Zstandard chunk: {e}') from e
 
+def _validate_destination_root(root):
+    # Check every existing path component, not only the final destination.
+    # This is a preflight check, not a race-free dir-handle traversal.
+    for component in (root, *root.parents):
+        if component.is_symlink():
+            raise ArchiveError('extraction destination path contains a symlink')
+        if component.exists() and not component.is_dir():
+            raise ArchiveError('extraction destination path contains a non-directory')
+
+
 def extract_archive(path,destination,password: str):
     f,h,m,records,data_key=_scan(path,password)
     root=Path(destination).expanduser().absolute()
     try:
-        if root.is_symlink() or (root.exists() and not root.is_dir()): raise ArchiveError('extraction destination must be a real directory')
+        _validate_destination_root(root)
         root.mkdir(parents=True,exist_ok=True)
         for item in m['files']:
             target=root.joinpath(*item['path'].split('/'))

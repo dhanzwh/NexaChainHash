@@ -294,3 +294,30 @@ def test_extract_rejects_dangling_symlink_destination_root(tmp_path, sample):
     with pytest.raises(ArchiveError, match="destination must be a real directory"):
         extract_archive(archive, destination, PASSWORD)
     assert destination.is_symlink()
+
+
+
+def test_extract_rejects_symlinked_destination_ancestor(tmp_path, sample):
+    archive = tmp_path / "symlink-ancestor.nxc"
+    create_archive(archive, [sample], PASSWORD, kdf_profile=(65536, 2, 1))
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    linked_parent = tmp_path / "linked-parent"
+    _make_symlink_or_skip(linked_parent, outside, target_is_directory=True)
+    destination = linked_parent / "out"
+
+    with pytest.raises(ArchiveError, match="destination path contains a symlink"):
+        extract_archive(archive, destination, PASSWORD)
+    assert list(outside.iterdir()) == []
+
+
+def test_extract_rejects_dangling_symlinked_destination_ancestor(tmp_path, sample):
+    archive = tmp_path / "dangling-ancestor.nxc"
+    create_archive(archive, [sample], PASSWORD, kdf_profile=(65536, 2, 1))
+    linked_parent = tmp_path / "dangling-parent"
+    _make_symlink_or_skip(linked_parent, tmp_path / "missing-target", target_is_directory=True)
+    destination = linked_parent / "out"
+
+    with pytest.raises(ArchiveError, match="destination path contains a symlink"):
+        extract_archive(archive, destination, PASSWORD)
+    assert not (tmp_path / "missing-target").exists()

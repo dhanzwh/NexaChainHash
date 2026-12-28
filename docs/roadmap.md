@@ -63,6 +63,7 @@ Purpose: make untrusted archive metadata fail closed before it can trigger overs
 **Next extraction-safety batch (planned):**
 - [x] Document the current path-based extraction race limitation and safe operating assumptions.
 - [x] Add and pass Linux/Windows regression tests for pre-existing symlink destination roots, dangling symlink roots, and symlinked extraction parents.
+- [ ] Reject symlinked ancestors of a not-yet-created destination before creating any directory.
 - [ ] Design platform-specific no-follow directory traversal; do not assume Python `dir_fd` support is portable.
 - [ ] Add deterministic tests for junction/reparse-point targets, parent replacement, and destination races where the platform permits.
 - [ ] Keep the current implementation explicitly experimental until the supported race-resistance boundary is demonstrated.

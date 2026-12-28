@@ -42,7 +42,7 @@ The initial design does not claim to defend against:
 - All physical, timing, cache, power, or other side-channel attacks.
 - Weak or reused passwords.
 - Destruction or denial of access to the archive.
-- A concurrent hostile process that can modify the extraction destination tree while extraction is running. The current path-based checks are not a race-free defense against this attacker.
+- A concurrent hostile process that can modify the extraction destination tree while extraction is running. The current path-based checks reject several pre-existing symlink configurations but are not a race-free defense against this attacker.
 - Traffic analysis or all inference from archive size and access patterns.
 
 ## 5. Offline password attacks

@@ -49,7 +49,7 @@ The current implementation uses the host Python Unicode database and refuses to 
 - Native library discovery and filesystem publication behavior need testing on each target OS. Termux is not yet verified by hosted CI or a device run.
 - Secret cleanup is best-effort. Python immutable objects, native library copies, swap, crash dumps, and runtime internals prevent guaranteed RAM erasure.
 - Extraction uses same-directory temporary files and hard-link publication to avoid overwriting an existing target. Filesystems without hard-link support may reject extraction.
-- Extraction's current path-based checks are not race-free against a concurrent hostile process that can modify the destination tree, replace parent directories, or insert symlinks/junctions during the operation. Use a destination directory not writable by untrusted local processes. This limitation is under active review; do not treat the current checks as a sandbox boundary.
+- Extraction rejects pre-existing symlink destination roots, symlinked parents inside the destination, and symlinked ancestors of a not-yet-created destination. These are path-based preflight checks, not race-free protection against a concurrent hostile process that can modify the destination tree, replace parent directories, or insert symlinks/junctions during the operation. Use a destination directory not writable by untrusted local processes. This limitation is under active review; do not treat the current checks as a sandbox boundary.
 - Directory/file metadata restoration is limited by host filesystem semantics. Special files, symlinks, hard links, sparse files, and alternate data streams are unsupported.
 - No GPU backend is implemented. CPU operation is the only current path.
 
