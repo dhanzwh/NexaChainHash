@@ -28,9 +28,9 @@ No custom cipher, MAC, KDF, or random-number generator will be designed by this 
 3. Encode the password using a precisely specified Unicode policy. The current proposal is Unicode NFC followed by UTF-8. The exact normalization version and handling of invalid input must be specified and tested before the format is frozen.
 4. Run Argon2id with the stored, validated parameters to derive a 32-byte key-encryption key (KEK).
 5. Use XChaCha20-Poly1305 to wrap the master key. The immutable public header fields, including format version, suite identifier, archive identifier, KDF identifier, KDF parameters, and salt, must be bound as associated authenticated data.
-6. Use HKDF-SHA-512 with the archive identifier and distinct context labels to derive independent keys for data, manifest, index, and other separately authenticated structures.
+6. Use HKDF-SHA-512 with the archive identifier and distinct context labels to derive independent keys for data, manifest, and footer records. The v1 candidate does not define a separate index key; the encrypted manifest is the authenticated index.
 
-Suggested context labels include `nxc-v1/data`, `nxc-v1/manifest`, and `nxc-v1/index`. Labels are domain-separation inputs, not secret values.
+The exact v1 candidate context labels are `NXC-v1/data`, `NXC-v1/manifest`, and `NXC-v1/footer`. Labels are case-sensitive ASCII byte strings with no terminating NUL. Labels are domain-separation inputs, not secret values.
 
 The password-derived KEK must not be reused directly as the file-data key.
 
@@ -128,4 +128,4 @@ No partial plaintext should be accepted as a successful extraction. Extraction s
 
 The design cannot protect plaintext or keys from a sufficiently privileged attacker controlling a device while the archive is unlocked. It cannot prevent password capture, coercion, or all side-channel attacks. Offline password guessing remains possible; Argon2id increases the cost per guess but does not make weak passwords safe.
 
-The byte-level candidate is documented in [format-v1-spec.md](format-v1-spec.md). It remains under review and is not frozen. The complete format and implementation require independent review before any production security claim.
+The byte-level candidate is documented in [format-v1-spec.md](format-v1-spec.md), with deterministic primitive and DATA-record fixtures in [test-vectors-v1.md](test-vectors-v1.md). Both remain under review and are not frozen. The complete format and implementation require independent review before any production security claim.
