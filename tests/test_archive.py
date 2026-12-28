@@ -729,3 +729,19 @@ def test_manifest_rejects_special_permission_bits():
     }
     with pytest.raises(ArchiveError, match="invalid mode"):
         _validate_manifest(manifest, bytes(16), [])
+
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX special permission bit coverage")
+def test_create_strips_special_permission_bits_from_manifest(tmp_path):
+    source = tmp_path / "setuid-source"
+    source.write_text("permission metadata", encoding="utf-8")
+    os.chmod(source, 0o4755)
+    if not (source.stat().st_mode & 0o4000):
+        pytest.skip("filesystem did not retain the setuid bit")
+
+    archive = tmp_path / "permission-bits.nxc"
+    create_archive(archive, [source], PASSWORD, kdf_profile=(65536, 2, 1))
+    manifest = inspect_archive(archive, PASSWORD)
+    item = next(entry for entry in manifest["files"] if entry["kind"] == "file")
+    assert item["mode"] == 0o755
