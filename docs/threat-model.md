@@ -30,6 +30,7 @@ The attacker may have substantial CPU, GPU, and specialized hardware resources a
 | Header modification | Authenticate security-critical header fields |
 | Malformed archive | Reject safely with strict bounds and resource limits |
 | Decompression bomb | Enforce output, ratio, nesting, and resource limits |
+| Privileged file modes | Reject and strip setuid, setgid, and sticky permission bits |
 | Per-file partial output | Do not publish an individual file until all of its chunks authenticate; whole-archive rollback is not guaranteed |
 
 ## 4. Out of scope
@@ -79,7 +80,8 @@ KDF resource ceilings must be checked before running Argon2id. Decompression mus
 8. Each extracted file is staged in a temporary file and published only after all of that file's chunks authenticate. Extraction is not atomic across the entire archive; earlier files may remain if a later file fails.
 9. POSIX extraction, source-directory enumeration, and archive-output publication use opened directory descriptors and no-follow operations where available, but these are not a complete race-free guarantee against every concurrent filesystem interference. Windows reparse-point detection is preflight-only and does not prevent a concurrent replacement.
 10. Secret keys and password material are not written to logs.
-11. The project makes no “unbreakable” or government-proof security claim.
+11. Archive permission metadata is restricted to ordinary 0777 bits; setuid, setgid, and sticky bits are rejected and never restored.
+12. The project makes no “unbreakable” or government-proof security claim.
 
 ## 9. Validation requirements
 
