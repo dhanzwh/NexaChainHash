@@ -11,7 +11,7 @@ from . import zstd_codec
 KDF_MEMORY=262144; KDF_PASSES=3; KDF_LANES=4; CHUNK_SIZE=4*1024*1024
 MAX_LOCAL_EXTRACT_BYTES=1 << 40
 MAX_LOCAL_RECORDS=1_000_000
-MAX_LOCAL_ENTRIES=1_000_000
+MAX_LOCAL_ENTRIES=250_000
 
 class ArchiveError(Exception): pass
 
@@ -387,7 +387,7 @@ def _scan(path, password: str):
 def _validate_manifest(m, aid, records):
     if not isinstance(m,dict) or set(m)!={'schema','archive_id','files'} or type(m['schema']) is not int or m['schema'] != 1 or m['archive_id'] != aid.hex() or not isinstance(m['files'],list):
         raise ArchiveError('invalid MANIFEST schema')
-    if len(m['files'])>1_000_000: raise ArchiveError('file-count limit exceeded')
+    if len(m['files'])>MAX_LOCAL_ENTRIES: raise ArchiveError('file-count limit exceeded')
     paths=[]; ids=set(); referenced=set(); record_by_seq={r.sequence:r for r in records}
     prev=None; aggregate_size=0
     for item in m['files']:
