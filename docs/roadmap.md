@@ -6,7 +6,7 @@ This is the authoritative task tracker. It separates verified work from active e
 
 **Overall status:** Experimental CLI and candidate archive format. Not production-secure, not independently audited, and not frozen.
 
-**Latest CI evidence:** the parent-swap test commit `59acc1b` exposed one incorrect expected-newline assertion on Ubuntu; Windows passed. The assertion was corrected in `bdfaa65`. CI for that correction is pending/requires recheck. The new Windows junction tests in the current change are also pending CI.
+**Latest completed CI evidence:** extraction-security commit `95c884d` (run `52323960603`) passed on Ubuntu and Windows. Ubuntu: 54 Python tests passed, 2 skipped. Windows: 55 passed, 1 skipped. The independent Go reference tests passed on both platforms. The parent-swap assertion correction in `bdfaa65` also passed on both platforms (run `52323860037`). New Zstandard negative tests and later documentation/CI commits are still pending their own completed runs.
 - macOS: not currently in the CI matrix and not verified.
 - Android Termux: not yet tested on a real device.
 
@@ -48,8 +48,8 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 - [x] Add static Windows reparse-point detection using `lstat` file attributes, including junctions, to destination-root/ancestor and extraction-parent checks.
 - [ ] Investigate Windows handle-based traversal and reparse-point/junction detection. Static checks remain vulnerable to concurrent path replacement; do not assume Python `dir_fd` behavior is portable to Windows.
 - [ ] Decide whether unsupported or insufficiently safe filesystem/platform combinations should fail closed.
-- [x] Add Windows CI tests for junctioned destination roots and ancestors (test execution pending). Expand coverage to other reparse-point types and dangling targets where feasible.
-- [x] Add a controlled POSIX parent-replacement test proving an already-open directory handle does not redirect publication to a newly inserted symlink (CI assertion fix committed; run pending).
+- [x] Add and execute Windows CI tests for junctioned destination roots and ancestors (run `52323960603`). Expand coverage to other reparse-point types and dangling targets where feasible.
+- [x] Add and execute a controlled POSIX parent-replacement test proving an already-open directory handle does not redirect publication to a newly inserted symlink (assertion correction verified in run `52323860037`).
 - [ ] Review hard-link publication, metadata restoration, crash behavior, and cleanup after failures.
 - [ ] Update threat model and CLI limitations to match demonstrated guarantees only.
 

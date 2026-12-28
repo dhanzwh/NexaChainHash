@@ -42,7 +42,7 @@ The repository now contains an experimental Python CLI:
 
 See [CLI installation and usage](docs/cli.md). The CLI prompts without echo for each operation and does not accept passwords through command-line arguments or save credentials. Python 3.13+ with Unicode 15.1.0 data, `argon2-cffi` 25.1.0, and native libsodium/libzstd libraries are required.
 
-The current GitHub Actions matrix runs on Ubuntu and Windows. The latest run (commit `73bf6d7`, [CI run 52318954674](https://github.com/dhanzwh/NexaChainHash/actions/runs/52318954674)) passed 53 Python tests and the independent Go reference tests on both platforms. macOS is not in the active matrix and is not verified. Android Termux has not yet been tested on a real device.
+The current GitHub Actions matrix runs on Ubuntu and Windows. The latest completed extraction-security run (commit `95c884d`, [CI run 52323960603](https://github.com/dhanzwh/NexaChainHash/actions/runs/52323960603)) passed on both platforms: Ubuntu reported 54 Python tests passed and 2 skipped; Windows reported 55 passed and 1 skipped. The independent Go reference tests also passed on both platforms. Later Zstandard regression tests and documentation/CI maintenance commits are still running through CI. macOS is not in the active matrix and is not verified. Android Termux has not yet been tested on a real device.
 
 ## Security and compatibility status
 
