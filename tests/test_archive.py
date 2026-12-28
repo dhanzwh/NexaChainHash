@@ -582,3 +582,22 @@ def test_create_refuses_symlink_at_output_leaf(tmp_path, sample):
     with pytest.raises(ArchiveError, match="output already exists"):
         create_archive(output, [sample], PASSWORD, kdf_profile=(65536, 2, 1))
     assert outside.read_bytes() == b"preserve this file"
+
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows output junction coverage")
+def test_create_rejects_junctioned_output_parent(tmp_path, sample):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    junction = tmp_path / "junction-output"
+    result = subprocess.run(
+        ["cmd.exe", "/c", "mklink", "/J", str(junction), str(outside)],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0 or not os.path.lexists(junction):
+        pytest.skip(f"junction creation unavailable: {result.stderr or result.stdout}")
+
+    with pytest.raises(ArchiveError, match="output parent contains a symlink or reparse point"):
+        create_archive(junction / "archive.nxc", [sample], PASSWORD,
+                       kdf_profile=(65536, 2, 1))
+    assert list(outside.iterdir()) == []
