@@ -41,3 +41,29 @@ jobs:
       - name: Verify vectors with independent Go implementation
         working-directory: reference/go
         run: go test -v ./...
+
+
+  fuzz-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install native dependencies
+        run: sudo apt-get update && sudo apt-get install -y libsodium23 libzstd1
+      - name: Install package and Atheris
+        run: python -m pip install . atheris
+      - name: Fuzz framing and manifest validation
+        run: python tests/fuzz/fuzz_format.py -max_total_time=10 -rss_limit_mb=2048 tests/fuzz/corpus
+      - name: Fuzz bounded Zstandard decoding
+        run: python tests/fuzz/fuzz_zstd.py -max_total_time=10 -rss_limit_mb=2048 tests/fuzz/zstd-corpus
+      - name: Upload crash corpora on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nxc-fuzz-crash-corpora
+          path: |
+            tests/fuzz/corpus/
+            tests/fuzz/zstd-corpus/
