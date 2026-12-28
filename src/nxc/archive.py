@@ -274,7 +274,7 @@ def _open_absolute_directory(path):
         return current
     except OSError as exc:
         os.close(current)
-        raise ArchiveError(f"unsafe extraction destination path: {exc}") from exc
+        raise ArchiveError(f"destination path contains a symlink or non-directory: {exc}") from exc
 
 
 def _open_child_directory(parent_fd, name, create):
