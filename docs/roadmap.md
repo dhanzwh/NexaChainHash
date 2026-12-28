@@ -64,8 +64,9 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 - [ ] Expand fuzz targets to manifest, footer, record scanning, and compressed payload handling.
 - [ ] Run a recorded fuzz campaign with fixed time/budget and preserve any discovered regression corpus.
 - [x] Open enumerated regular-file sources with POSIX `O_NOFOLLOW`, verify the opened file identity against the enumeration snapshot, and reject replacement or mutation detected during reads. Regression tests cover symlink substitution, regular-file replacement, and in-place modification.
-- [ ] Replace path-based `os.walk` source enumeration with directory-handle traversal on POSIX so directory-component swaps cannot redirect enumeration outside the selected tree.
-- [ ] Review source traversal for concurrent directory replacement, symlink swaps, special files, and changes during archive creation.
+- [x] Replace path-based source enumeration with POSIX directory-handle traversal using no-follow opens and identity checks when descending into child directories. Regression coverage includes a controlled directory-to-symlink swap.
+- [ ] Review Windows source enumeration and file opening for equivalent handle-relative protections; current checks detect static reparse points but remain path-based.
+- [ ] Review residual source-tree races, Windows concurrent replacement, special files, and directory mutation semantics.
 - [ ] Ensure failure cleanup removes temporary files and never leaves a partially published archive.
 - [ ] Review secret lifetime, exception paths, and best-effort cleanup without claiming guaranteed memory erasure.
 
