@@ -37,3 +37,11 @@ def test_zstd_rejects_truncated_frame():
     frame = zstd_codec.compress(b"truncation must be detected")
     with pytest.raises(zstd_codec.ZstdError):
         zstd_codec.decompress(frame[:-1], len(b"truncation must be detected"))
+
+
+
+def test_zstd_rejects_window_larger_than_profile_limit():
+    # Zstandard frame header: 32 MiB window, declared content size 1 byte.
+    frame = bytes.fromhex("28b52ffd40780100")
+    with pytest.raises(zstd_codec.ZstdError, match="profile"):
+        zstd_codec.decompress(frame, 1)
