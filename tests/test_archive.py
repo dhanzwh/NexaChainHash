@@ -321,3 +321,42 @@ def test_extract_rejects_dangling_symlinked_destination_ancestor(tmp_path, sampl
     with pytest.raises(ArchiveError, match="destination path contains a symlink"):
         extract_archive(archive, destination, PASSWORD)
     assert not (tmp_path / "missing-target").exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="directory-handle extraction is POSIX-only")
+def test_extract_parent_swap_after_open_does_not_redirect_file(tmp_path, sample, monkeypatch):
+    import nxc.archive as archive_module
+
+    archive = tmp_path / "parent-swap.nxc"
+    create_archive(archive, [sample], PASSWORD, kdf_profile=(65536, 2, 1))
+    destination = tmp_path / "out"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    moved_parent = tmp_path / "detached-source"
+
+    original_read_data = archive_module._read_data
+    swapped = False
+
+    def swap_parent_after_open(f, h, rec, key):
+        nonlocal swapped
+        if not swapped:
+            # _read_data is reached only after extraction has opened the
+            # parent directory descriptor for this output file.
+            os.rename(destination / "source", moved_parent)
+            os.symlink(outside, destination / "source", target_is_directory=True)
+            swapped = True
+        return original_read_data(f, h, rec, key)
+
+    monkeypatch.setattr(archive_module, "_read_data", swap_parent_after_open)
+
+    with pytest.raises(ArchiveError, match="unsafe extraction directory"):
+        extract_archive(archive, destination, PASSWORD)
+
+    assert swapped
+    assert list(outside.iterdir()) == []
+    # The first file was published into the directory that was opened before
+    # its pathname was replaced, not into the symlink target.
+    assert (moved_parent / "hello.txt").is_file()
+    assert (moved_parent / "hello.txt").read_text(encoding="utf-8") == (
+        "NXC round-trip test\\n" * 1000
+    )
