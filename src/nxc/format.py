@@ -165,6 +165,7 @@ def unpack_record(raw: bytes, offset: int, payload_offset: int):
         if oid == bytes(16) or codec not in (0,1) or not 1 <= plain <= MAX_CHUNK or not 1 <= payload <= MAX_PAYLOAD:
             raise FormatError('invalid DATA record fields')
         if codec == 0 and payload != plain: raise FormatError('stored DATA length mismatch')
+        if codec == 1 and payload >= plain: raise FormatError('compressed DATA payload must be smaller than plaintext')
     else:
         limit=MAX_MANIFEST if kind == 2 else MAX_FOOTER
         if oid != bytes(16) or index or codec or plain or not 1 <= payload <= limit:
