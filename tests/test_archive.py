@@ -552,7 +552,7 @@ def test_create_rejects_junction_inside_source_tree(tmp_path):
     if result.returncode != 0 or not os.path.lexists(junction):
         pytest.skip(f"junction creation unavailable: {result.stderr or result.stdout}")
 
-    with pytest.raises(ArchiveError, match="symlinks are not supported|special files and symlinks"):
+    with pytest.raises(ArchiveError, match="symlinks are not supported|special files and symlinks|symlinks and special files are not supported"):
         create_archive(tmp_path / "junction-source.nxc", [source], PASSWORD,
                        kdf_profile=(65536, 2, 1))
     assert not (tmp_path / "junction-source.nxc").exists()
