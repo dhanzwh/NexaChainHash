@@ -250,9 +250,143 @@ def _read_data(f,h,rec,key):
     try: return zstd_codec.decompress(compressed,rec.plain_length)
     except Exception as e: raise ArchiveError(f'invalid Zstandard chunk: {e}') from e
 
+def _dir_open_flags():
+    if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
+        raise ArchiveError("platform lacks no-follow directory operations")
+    return os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
+
+def _open_absolute_directory(path):
+    flags = _dir_open_flags()
+    current = os.open(os.path.sep, flags)
+    try:
+        for part in path.parts[1:]:
+            try:
+                child = os.open(part, flags, dir_fd=current)
+            except FileNotFoundError:
+                try:
+                    os.mkdir(part, mode=0o755, dir_fd=current)
+                except FileExistsError:
+                    pass
+                child = os.open(part, flags, dir_fd=current)
+            os.close(current)
+            current = child
+        return current
+    except OSError as exc:
+        os.close(current)
+        raise ArchiveError(f"unsafe extraction destination path: {exc}") from exc
+
+
+def _open_child_directory(parent_fd, name, create):
+    flags = _dir_open_flags()
+    try:
+        return os.open(name, flags, dir_fd=parent_fd)
+    except FileNotFoundError:
+        if not create:
+            raise
+        try:
+            os.mkdir(name, mode=0o755, dir_fd=parent_fd)
+        except FileExistsError:
+            pass
+        try:
+            return os.open(name, flags, dir_fd=parent_fd)
+        except OSError as exc:
+            raise ArchiveError(f"unsafe extraction directory: {name}") from exc
+    except OSError as exc:
+        raise ArchiveError(f"unsafe extraction directory: {name}") from exc
+
+
+def _open_relative_parent(root_fd, parts, create):
+    current = os.dup(root_fd)
+    try:
+        for part in parts:
+            child = _open_child_directory(current, part, create)
+            os.close(current)
+            current = child
+        return current
+    except Exception:
+        os.close(current)
+        raise
+
+
+def _extract_posix(f, h, manifest, records, data_key, root):
+    root_fd = _open_absolute_directory(root)
+    try:
+        # Existing parents are opened by handle; absent parents are created
+        # beneath the already-open root, never by re-resolving an absolute path.
+        for item in manifest["files"]:
+            parts = item["path"].split("/")
+            parent_fd = _open_relative_parent(root_fd, parts[:-1], create=True)
+            try:
+                try:
+                    os.stat(parts[-1], dir_fd=parent_fd, follow_symlinks=False)
+                except FileNotFoundError:
+                    pass
+                else:
+                    raise ArchiveError(f"refusing to overwrite existing path: {item['path']}")
+            finally:
+                os.close(parent_fd)
+
+        for item in manifest["files"]:
+            parts = item["path"].split("/")
+            parent_fd = _open_relative_parent(root_fd, parts[:-1], create=True)
+            try:
+                leaf = parts[-1]
+                if item["kind"] == "directory":
+                    try:
+                        os.mkdir(leaf, mode=0o755, dir_fd=parent_fd)
+                    except FileExistsError as exc:
+                        raise ArchiveError(f"refusing to overwrite existing path: {item['path']}") from exc
+                    continue
+
+                temp_name = f".nxc-extract-{secrets.token_hex(12)}.tmp"
+                flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+                fd = os.open(temp_name, flags, 0o600, dir_fd=parent_fd)
+                try:
+                    with os.fdopen(fd, "wb") as out:
+                        for chunk in item["chunks"]:
+                            rec = records[int(chunk["sequence"])]
+                            out.write(_read_data(f, h, rec, data_key))
+                        out.flush()
+                        os.fsync(out.fileno())
+                        if item["mode"] is not None:
+                            os.fchmod(out.fileno(), item["mode"] & 0o777)
+                        if item["mtime_ns"] is not None:
+                            ns = int(item["mtime_ns"])
+                            os.utime(out.fileno(), ns=(ns, ns))
+                    os.link(temp_name, leaf, src_dir_fd=parent_fd,
+                            dst_dir_fd=parent_fd, follow_symlinks=False)
+                finally:
+                    try:
+                        os.unlink(temp_name, dir_fd=parent_fd)
+                    except FileNotFoundError:
+                        pass
+            finally:
+                os.close(parent_fd)
+
+        directories = sorted(
+            (item for item in manifest["files"] if item["kind"] == "directory"),
+            key=lambda item: item["path"].count("/"), reverse=True
+        )
+        for item in directories:
+            directory_fd = _open_relative_parent(
+                root_fd, item["path"].split("/"), create=False
+            )
+            try:
+                if item["mode"] is not None:
+                    os.fchmod(directory_fd, item["mode"] & 0o777)
+                if item["mtime_ns"] is not None:
+                    ns = int(item["mtime_ns"])
+                    os.utime(directory_fd, ns=(ns, ns))
+            finally:
+                os.close(directory_fd)
+        return root
+    finally:
+        os.close(root_fd)
+
+
 def _validate_destination_root(root):
-    # Check every existing path component, not only the final destination.
-    # This is a preflight check, not a race-free dir-handle traversal.
+    # Non-POSIX fallback only. POSIX uses anchored directory descriptors.
     for component in (root, *root.parents):
         if component.is_symlink():
             raise ArchiveError('extraction destination path contains a symlink')
@@ -260,54 +394,74 @@ def _validate_destination_root(root):
             raise ArchiveError('extraction destination path contains a non-directory')
 
 
-def extract_archive(path,destination,password: str):
-    f,h,m,records,data_key=_scan(path,password)
-    root=Path(destination).expanduser().absolute()
-    try:
-        _validate_destination_root(root)
-        root.mkdir(parents=True,exist_ok=True)
-        for item in m['files']:
-            target=root.joinpath(*item['path'].split('/'))
-            if target.exists() or target.is_symlink(): raise ArchiveError(f'refusing to overwrite existing path: {item["path"]}')
-            parent=target.parent
-            while parent!=root and root in parent.parents:
-                if parent.is_symlink() or (parent.exists() and not parent.is_dir()): raise ArchiveError('unsafe extraction parent')
-                parent=parent.parent
-        for item in m['files']:
-            target=root.joinpath(*item['path'].split('/'))
-            if item['kind']=='directory':
-                _safe_mkdirs(root,target)
-                continue
-            _safe_mkdirs(root,target.parent)
-            fd,tmp=tempfile.mkstemp(prefix='.nxc-extract-',dir=target.parent)
-            try:
-                with os.fdopen(fd,'wb') as out:
-                    for ch in item['chunks']:
-                        rec=records[int(ch['sequence'])]
-                        out.write(_read_data(f,h,rec,data_key))
-                    out.flush(); os.fsync(out.fileno())
-                os.link(tmp,target); os.unlink(tmp)
-                if item['mode'] is not None: os.chmod(target,item['mode'] & 0o777)
-            except Exception:
-                try: os.unlink(tmp)
-                except OSError: pass
-                raise
-        for item in sorted((x for x in m['files'] if x['kind']=='directory'), key=lambda x:x['path'].count('/'), reverse=True):
-            target=root.joinpath(*item['path'].split('/'))
-            if item['mode'] is not None: os.chmod(target,item['mode'] & 0o777)
+def _extract_path_based(f, h, m, records, data_key, root):
+    _validate_destination_root(root)
+    root.mkdir(parents=True, exist_ok=True)
+    for item in m['files']:
+        target = root.joinpath(*item['path'].split('/'))
+        if target.exists() or target.is_symlink():
+            raise ArchiveError(f'refusing to overwrite existing path: {item["path"]}')
+        parent = target.parent
+        while parent != root and root in parent.parents:
+            if parent.is_symlink() or (parent.exists() and not parent.is_dir()):
+                raise ArchiveError('unsafe extraction parent')
+            parent = parent.parent
+    for item in m['files']:
+        target = root.joinpath(*item['path'].split('/'))
+        if item['kind'] == 'directory':
+            _safe_mkdirs(root, target)
+            continue
+        _safe_mkdirs(root, target.parent)
+        fd, tmp = tempfile.mkstemp(prefix='.nxc-extract-', dir=target.parent)
+        try:
+            with os.fdopen(fd, 'wb') as out:
+                for chunk in item['chunks']:
+                    rec = records[int(chunk['sequence'])]
+                    out.write(_read_data(f, h, rec, data_key))
+                out.flush()
+                os.fsync(out.fileno())
+            os.link(tmp, target)
+            os.unlink(tmp)
+            if item['mode'] is not None:
+                os.chmod(target, item['mode'] & 0o777)
             if item['mtime_ns'] is not None:
-                ns=int(item['mtime_ns']); os.utime(target,ns=(ns,ns))
-        for item in m['files']:
-            if item['kind']=='file' and item['mtime_ns'] is not None:
-                target=root.joinpath(*item['path'].split('/')); ns=int(item['mtime_ns']); os.utime(target,ns=(ns,ns))
-        return root
-    finally: f.close()
+                ns = int(item['mtime_ns'])
+                os.utime(target, ns=(ns, ns))
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+    for item in sorted((x for x in m['files'] if x['kind'] == 'directory'),
+                       key=lambda x: x['path'].count('/'), reverse=True):
+        target = root.joinpath(*item['path'].split('/'))
+        if item['mode'] is not None:
+            os.chmod(target, item['mode'] & 0o777)
+        if item['mtime_ns'] is not None:
+            ns = int(item['mtime_ns'])
+            os.utime(target, ns=(ns, ns))
+    return root
 
-def _safe_mkdirs(root,target):
-    rel=target.relative_to(root)
-    cur=root
+
+def extract_archive(path, destination, password: str):
+    f, h, m, records, data_key = _scan(path, password)
+    root = Path(os.path.abspath(Path(destination).expanduser()))
+    try:
+        if os.name == "posix":
+            return _extract_posix(f, h, m, records, data_key, root)
+        return _extract_path_based(f, h, m, records, data_key, root)
+    finally:
+        f.close()
+
+
+def _safe_mkdirs(root, target):
+    rel = target.relative_to(root)
+    cur = root
     for part in rel.parts:
-        cur=cur/part
-        try: cur.mkdir()
+        cur = cur / part
+        try:
+            cur.mkdir()
         except FileExistsError:
-            if cur.is_symlink() or not cur.is_dir(): raise ArchiveError('unsafe existing extraction path')
+            if cur.is_symlink() or not cur.is_dir():
+                raise ArchiveError('unsafe existing extraction path')
