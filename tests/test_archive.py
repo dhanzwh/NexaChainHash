@@ -685,3 +685,13 @@ def test_create_rejects_output_parent_swap_after_open(tmp_path, monkeypatch):
     assert swapped
     assert not (moved_parent / "archive.nxc").exists()
     assert list(outside.iterdir()) == []
+
+
+
+def test_create_input_budget_rejects_excessive_entry_count():
+    from nxc.archive import _validate_input_limits, MAX_LOCAL_ENTRIES
+
+    entry = ("dir", Path("dir"), "directory", (1, 2, 0, 3))
+    entries = [entry] * (MAX_LOCAL_ENTRIES + 1)
+    with pytest.raises(ArchiveError, match="local file-count limit"):
+        _validate_input_limits(entries)
