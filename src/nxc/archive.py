@@ -389,11 +389,27 @@ def _extract_posix(f, h, manifest, records, data_key, root):
         os.close(root_fd)
 
 
+
+def _is_reparse_point(path):
+    """Return whether a path is a symlink or Windows reparse point.
+
+    This is a preflight check, not a race-free handle traversal primitive.
+    """
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return False
+    if stat.S_ISLNK(info.st_mode):
+        return True
+    reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    return bool(getattr(info, "st_file_attributes", 0) & reparse_flag)
+
+
 def _validate_destination_root(root):
     # Non-POSIX fallback only. POSIX uses anchored directory descriptors.
     for component in (root, *root.parents):
-        if component.is_symlink():
-            raise ArchiveError('extraction destination path contains a symlink')
+        if _is_reparse_point(component):
+            raise ArchiveError('extraction destination path contains a symlink or reparse point')
         if component.exists() and not component.is_dir():
             raise ArchiveError('extraction destination path contains a non-directory')
 
@@ -403,11 +419,11 @@ def _extract_path_based(f, h, m, records, data_key, root):
     root.mkdir(parents=True, exist_ok=True)
     for item in m['files']:
         target = root.joinpath(*item['path'].split('/'))
-        if target.exists() or target.is_symlink():
+        if os.path.lexists(target):
             raise ArchiveError(f'refusing to overwrite existing path: {item["path"]}')
         parent = target.parent
         while parent != root and root in parent.parents:
-            if parent.is_symlink() or (parent.exists() and not parent.is_dir()):
+            if _is_reparse_point(parent) or (parent.exists() and not parent.is_dir()):
                 raise ArchiveError('unsafe extraction parent')
             parent = parent.parent
     for item in m['files']:
@@ -467,5 +483,5 @@ def _safe_mkdirs(root, target):
         try:
             cur.mkdir()
         except FileExistsError:
-            if cur.is_symlink() or not cur.is_dir():
+            if _is_reparse_point(cur) or not cur.is_dir():
                 raise ArchiveError('unsafe existing extraction path')

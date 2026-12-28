@@ -42,7 +42,7 @@ The initial design does not claim to defend against:
 - All physical, timing, cache, power, or other side-channel attacks.
 - Weak or reused passwords.
 - Destruction or denial of access to the archive.
-- A concurrent hostile process that can modify the extraction destination tree while extraction is running. The current path-based checks reject several pre-existing symlink configurations but are not a race-free defense against this attacker.
+- A concurrent hostile process that can modify the extraction destination tree while extraction is running. POSIX directory-handle traversal reduces pathname-redirection exposure but is not a complete race-free sandbox. Windows currently performs path-based checks, including static reparse-point/junction detection, and remains vulnerable to concurrent replacement.
 - Traffic analysis or all inference from archive size and access patterns.
 
 ## 5. Offline password attacks
@@ -75,7 +75,7 @@ KDF resource ceilings must be checked before running Argon2id. Decompression mus
 6. Unknown or unsupported cryptographic suites fail closed.
 7. KDF parameters are bounded before expensive work.
 8. Extraction does not publish partial output as a successful file.
-9. Extraction path checks are not currently guaranteed race-free against a concurrent process that can replace destination directories or insert links.
+9. POSIX extraction anchors traversal to opened directory descriptors and rejects symlink components, but this is not a complete race-free guarantee against all concurrent filesystem interference. Windows reparse-point detection is preflight-only and does not prevent a concurrent replacement.
 10. Secret keys and password material are not written to logs.
 11. The project makes no “unbreakable” or government-proof security claim.
 

@@ -1,4 +1,5 @@
 import os
+import subprocess
 from pathlib import Path
 import pytest
 from nxc.archive import create_archive, inspect_archive, extract_archive, ArchiveError
@@ -321,6 +322,46 @@ def test_extract_rejects_dangling_symlinked_destination_ancestor(tmp_path, sampl
     with pytest.raises(ArchiveError, match="destination path contains a symlink"):
         extract_archive(archive, destination, PASSWORD)
     assert not (tmp_path / "missing-target").exists()
+
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows junction coverage")
+def test_extract_rejects_junction_destination_ancestor(tmp_path, sample):
+    archive = tmp_path / "junction-ancestor.nxc"
+    create_archive(archive, [sample], PASSWORD, kdf_profile=(65536, 2, 1))
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    junction = tmp_path / "junction-parent"
+    result = subprocess.run(
+        ["cmd.exe", "/c", "mklink", "/J", str(junction), str(outside)],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0 or not os.path.lexists(junction):
+        pytest.skip(f"junction creation unavailable: {result.stderr or result.stdout}")
+    destination = junction / "out"
+
+    with pytest.raises(ArchiveError, match="symlink or reparse point"):
+        extract_archive(archive, destination, PASSWORD)
+    assert list(outside.iterdir()) == []
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows junction coverage")
+def test_extract_rejects_junction_destination_root(tmp_path, sample):
+    archive = tmp_path / "junction-root.nxc"
+    create_archive(archive, [sample], PASSWORD, kdf_profile=(65536, 2, 1))
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    destination = tmp_path / "junction-out"
+    result = subprocess.run(
+        ["cmd.exe", "/c", "mklink", "/J", str(destination), str(outside)],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0 or not os.path.lexists(destination):
+        pytest.skip(f"junction creation unavailable: {result.stderr or result.stdout}")
+
+    with pytest.raises(ArchiveError, match="symlink or reparse point"):
+        extract_archive(archive, destination, PASSWORD)
+    assert list(outside.iterdir()) == []
 
 
 @pytest.mark.skipif(os.name != "posix", reason="directory-handle extraction is POSIX-only")

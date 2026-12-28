@@ -6,9 +6,7 @@ This is the authoritative task tracker. It separates verified work from active e
 
 **Overall status:** Experimental CLI and candidate archive format. Not production-secure, not independently audited, and not frozen.
 
-**Latest verified CI:** commit `73bf6d7`, run [52318954674](https://github.com/dhanzwh/NexaChainHash/actions/runs/52318954674).
-- Ubuntu: 53 Python tests passed; independent Go reference tests passed.
-- Windows: 53 Python tests passed; independent Go reference tests passed.
+**Latest CI evidence:** the parent-swap test commit `59acc1b` exposed one incorrect expected-newline assertion on Ubuntu; Windows passed. The assertion was corrected in `bdfaa65`. CI for that correction is pending/requires recheck. The new Windows junction tests in the current change are also pending CI.
 - macOS: not currently in the CI matrix and not verified.
 - Android Termux: not yet tested on a real device.
 
@@ -36,7 +34,7 @@ This is the authoritative task tracker. It separates verified work from active e
 - [x] Reject symlinked ancestors of a destination that does not yet exist.
 - [x] Verify these regression tests on Ubuntu and Windows CI (run 52318954674).
 
-These checks are path-based preflight checks. They do **not** establish race-free extraction or defend against a hostile process changing the directory tree during extraction.
+POSIX extraction now uses directory descriptors with no-follow traversal and a controlled parent-swap regression test. This narrows pathname-redirection exposure but does not establish race-free extraction against every concurrent actor. The non-POSIX/Windows fallback still uses path-based operations; Windows reparse-point checks are preflight checks and remain vulnerable to concurrent replacement.
 
 ## Active work queue
 
@@ -47,10 +45,11 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 
 - [ ] Inspect the current extraction algorithm and define explicit security invariants for every directory creation and file publication step.
 - [ ] Prototype Linux directory-handle traversal using supported no-follow primitives (for example, directory file descriptors and `openat`-style operations).
-- [ ] Investigate Windows handle-based traversal and reparse-point/junction detection. Do not assume Python `dir_fd` behavior is portable to Windows.
+- [x] Add static Windows reparse-point detection using `lstat` file attributes, including junctions, to destination-root/ancestor and extraction-parent checks.
+- [ ] Investigate Windows handle-based traversal and reparse-point/junction detection. Static checks remain vulnerable to concurrent path replacement; do not assume Python `dir_fd` behavior is portable to Windows.
 - [ ] Decide whether unsupported or insufficiently safe filesystem/platform combinations should fail closed.
-- [ ] Add tests for Windows junctions and reparse points, including dangling or redirected targets where feasible.
-- [ ] Add controlled parent-replacement and destination-race tests where the OS test environment permits reliable synchronization.
+- [x] Add Windows CI tests for junctioned destination roots and ancestors (test execution pending). Expand coverage to other reparse-point types and dangling targets where feasible.
+- [x] Add a controlled POSIX parent-replacement test proving an already-open directory handle does not redirect publication to a newly inserted symlink (CI assertion fix committed; run pending).
 - [ ] Review hard-link publication, metadata restoration, crash behavior, and cleanup after failures.
 - [ ] Update threat model and CLI limitations to match demonstrated guarantees only.
 
