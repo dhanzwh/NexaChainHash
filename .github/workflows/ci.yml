@@ -43,7 +43,7 @@ jobs:
         working-directory: reference/go
         run: |
           go mod tidy
-          python -c "print(open('go.sum', encoding='utf-8').read())"
+          git diff --exit-code -- go.mod go.sum
       - name: Verify vectors with independent Go implementation
         working-directory: reference/go
         run: go test -v ./...
