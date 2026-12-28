@@ -56,14 +56,16 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 **Exit criteria:** no-follow behavior and failure modes are documented per platform; tests demonstrate the claimed boundary; unresolved races remain explicitly out of scope.
 
 ### 2. Parser, decompression, and archive-creation review
-**Status: Planned, follows extraction safety**
+**Status: In progress**
 
 - [ ] Audit all untrusted lengths, counts, integer conversions, offsets, and arithmetic for overflow and resource-exhaustion paths.
 - [ ] Review Zstandard frame/window constraints and decompression output limits against malicious inputs.
 - [ ] Add negative tests for malformed compressed frames, decompression bombs, and resource-limit boundaries.
 - [ ] Expand fuzz targets to manifest, footer, record scanning, and compressed payload handling.
 - [ ] Run a recorded fuzz campaign with fixed time/budget and preserve any discovered regression corpus.
-- [ ] Review source traversal for concurrent source replacement, symlink swaps, special files, and changes during archive creation.
+- [x] Open enumerated regular-file sources with POSIX `O_NOFOLLOW`, verify the opened file identity against the enumeration snapshot, and reject replacement or mutation detected during reads. Regression tests cover symlink substitution, regular-file replacement, and in-place modification.
+- [ ] Replace path-based `os.walk` source enumeration with directory-handle traversal on POSIX so directory-component swaps cannot redirect enumeration outside the selected tree.
+- [ ] Review source traversal for concurrent directory replacement, symlink swaps, special files, and changes during archive creation.
 - [ ] Ensure failure cleanup removes temporary files and never leaves a partially published archive.
 - [ ] Review secret lifetime, exception paths, and best-effort cleanup without claiming guaranteed memory erasure.
 

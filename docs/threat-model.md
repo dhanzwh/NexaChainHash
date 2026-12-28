@@ -43,6 +43,7 @@ The initial design does not claim to defend against:
 - Weak or reused passwords.
 - Destruction or denial of access to the archive.
 - A concurrent hostile process that can modify the extraction destination tree while extraction is running. POSIX directory-handle traversal reduces pathname-redirection exposure but is not a complete race-free sandbox. Windows currently performs path-based checks, including static reparse-point/junction detection, and remains vulnerable to concurrent replacement.
+- A concurrent hostile process that can replace or mutate the source directory tree during archive creation. POSIX source files are opened with no-follow semantics and checked against enumeration identity, but directory enumeration still uses path-based traversal and can race directory-component replacement. Windows source opens do not have an equivalent no-follow guarantee in the current implementation.
 - Traffic analysis or all inference from archive size and access patterns.
 
 ## 5. Offline password attacks
