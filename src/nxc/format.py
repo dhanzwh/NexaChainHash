@@ -12,6 +12,11 @@ MAX_CHUNK = 16 * 1024 * 1024
 MAX_PAYLOAD = 17 * 1024 * 1024
 MAX_MANIFEST = 64 * 1024 * 1024
 MAX_FOOTER = 1024 * 1024
+MIN_KDF_MEMORY_KIB = 65536
+MAX_KDF_MEMORY_KIB = 524288
+MIN_KDF_PASSES = 2
+MAX_KDF_PASSES = 10
+MAX_KDF_LANES = 16
 HEADER = struct.Struct('<8sHHIIHHIII16s16s24s32s16s')
 RECORD = struct.Struct('<BBHQ16sIHHQQ24s')
 
@@ -91,7 +96,20 @@ def validate_path_set(paths):
             pkey=unicodedata.normalize('NFC','/'.join(parts[:i]).casefold())
             if kinds.get(pkey) == 'file': raise FormatError('file is also a parent directory')
 
+def validate_kdf_params(memory_kib, passes, lanes):
+    if any(type(value) is not int for value in (memory_kib, passes, lanes)):
+        raise FormatError('KDF parameters must be integers')
+    if not MIN_KDF_MEMORY_KIB <= memory_kib <= MAX_KDF_MEMORY_KIB:
+        raise FormatError('KDF memory is outside local safety limits')
+    if not MIN_KDF_PASSES <= passes <= MAX_KDF_PASSES:
+        raise FormatError('KDF passes are outside local safety limits')
+    if not 1 <= lanes <= MAX_KDF_LANES:
+        raise FormatError('KDF lanes are outside local safety limits')
+
 def pack_header(memory_kib, passes, lanes, salt, archive_id, nonce, wrapped):
+    validate_kdf_params(memory_kib, passes, lanes)
+    if len(salt) != 16 or len(archive_id) != 16 or len(nonce) != 24:
+        raise FormatError('invalid header salt, archive ID, or nonce length')
     if len(wrapped) != 48: raise FormatError('wrapped master key must be 48 bytes')
     return HEADER.pack(MAGIC,1,0,HEADER_SIZE,0,1,1,memory_kib,passes,lanes,salt,archive_id,nonce,wrapped[:32],wrapped[32:])
 
@@ -100,8 +118,7 @@ def unpack_header(raw: bytes):
     magic,major,minor,hsize,flags,suite,kdf,memory,passes,lanes,salt,aid,nonce,ct,tag=HEADER.unpack(raw)
     if magic != MAGIC or major != 1 or minor != 0 or hsize != HEADER_SIZE or flags != 0 or suite != 1 or kdf != 1:
         raise FormatError('unsupported or malformed NXC header')
-    if memory < 65536 or passes < 2 or not 1 <= lanes <= 16 or memory > 524288 or passes > 10:
-        raise FormatError('KDF parameters outside local safety limits')
+    validate_kdf_params(memory, passes, lanes)
     return {'raw':raw,'prefix':raw[:68],'memory':memory,'passes':passes,'lanes':lanes,'salt':salt,'archive_id':aid,'nonce':nonce,'wrapped':ct+tag}
 
 def pack_record(kind, sequence, object_id, chunk_index, compression, plain_length, payload_length, nonce):

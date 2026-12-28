@@ -4,7 +4,8 @@ from pathlib import Path
 from .crypto import argon2id, hkdf_sha512, aead_encrypt, aead_decrypt
 from .format import (HEADER_SIZE, RECORD_SIZE, TAG_SIZE, MAX_CHUNK, MAX_PAYLOAD, MAX_MANIFEST,
                      FormatError, pack_header, unpack_header, pack_record, unpack_record,
-                     canonical_json, parse_canonical_json, validate_path_set, normalize_password)
+                     canonical_json, parse_canonical_json, validate_path_set, normalize_password,
+                     validate_kdf_params)
 from . import zstd_codec
 
 KDF_MEMORY=262144; KDF_PASSES=3; KDF_LANES=4; CHUNK_SIZE=4*1024*1024
@@ -54,8 +55,10 @@ def _walk_inputs(sources):
 
 def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_PASSES,KDF_LANES)):
     memory_kib, passes, lanes = kdf_profile
-    if memory_kib < 65536 or passes < 2 or not 1 <= lanes <= 16:
-        raise ArchiveError("unsafe KDF profile")
+    try:
+        validate_kdf_params(memory_kib, passes, lanes)
+    except FormatError as exc:
+        raise ArchiveError(f"unsafe KDF profile: {exc}") from exc
     out=Path(output).expanduser().absolute()
     if out.exists(): raise ArchiveError('output already exists; refusing to overwrite')
     if not out.parent.is_dir(): raise ArchiveError('output parent directory does not exist')
@@ -187,12 +190,12 @@ def _validate_manifest(m, aid, records):
         if len(ob)!=16 or ob==bytes(16) or ob in ids: raise ArchiveError('duplicate or zero file ID')
         ids.add(ob)
         if kind not in ('file','directory') or not isinstance(chunks,list): raise ArchiveError('invalid file kind or chunks')
-        if not isinstance(item['size'],str) or not item['size'].isascii() or not item['size'].isdigit() or (len(item['size'])>1 and item['size'][0]=='0'): raise ArchiveError('invalid file size')
+        if not isinstance(item['size'],str) or not item['size'].isascii() or not item['size'].isdigit() or len(item['size']) > 20 or (len(item['size'])>1 and item['size'][0]=='0'): raise ArchiveError('invalid file size')
         size=int(item['size'])
         if size>2**64-1: raise ArchiveError('file size overflow')
         aggregate_size += size
         if aggregate_size > MAX_LOCAL_EXTRACT_BYTES: raise ArchiveError('archive exceeds the local 1 TiB extraction budget')
-        if item['mtime_ns'] is not None and (not isinstance(item['mtime_ns'],str) or not item['mtime_ns'].isascii() or not _signed_decimal(item['mtime_ns'])): raise ArchiveError('invalid mtime')
+        if item['mtime_ns'] is not None and (not isinstance(item['mtime_ns'],str) or not item['mtime_ns'].isascii() or len(item['mtime_ns']) > 20 or not _signed_decimal(item['mtime_ns'])): raise ArchiveError('invalid mtime')
         mode=item['mode']
         if mode is not None and (not isinstance(mode,int) or isinstance(mode,bool) or not 0<=mode<=4095): raise ArchiveError('invalid mode')
         if not isinstance(path,str): raise ArchiveError('invalid path')
@@ -205,11 +208,14 @@ def _validate_manifest(m, aid, records):
         total=0
         for ix,ch in enumerate(chunks):
             if not isinstance(ch,dict) or set(ch)!={'sequence','index','offset','plain_length'}: raise ArchiveError('invalid chunk descriptor')
-            for field in ('sequence','offset','plain_length'):
-                if not isinstance(ch[field],str) or not ch[field].isascii() or not ch[field].isdigit() or (len(ch[field])>1 and ch[field][0]=='0'): raise ArchiveError('invalid chunk decimal field')
+            limits={'sequence':20,'offset':20,'plain_length':8}
+            for field, max_digits in limits.items():
+                value=ch[field]
+                if not isinstance(value,str) or not value.isascii() or not value.isdigit() or len(value)>max_digits or (len(value)>1 and value[0]=='0'):
+                    raise ArchiveError(f'invalid chunk {field}')
             seq=int(ch['sequence']); offset=int(ch['offset']); plen=int(ch['plain_length'])
             if seq>2**64-1 or offset>2**64-1: raise ArchiveError('chunk sequence or offset overflow')
-            if ch['index'] != ix or isinstance(ch['index'],bool) or not 0<=ch['index']<=0xffffffff or not 1<=plen<=MAX_CHUNK: raise ArchiveError('invalid chunk index or length')
+            if type(ch['index']) is not int or ch['index'] != ix or not 0<=ch['index']<=0xffffffff or not 1<=plen<=MAX_CHUNK: raise ArchiveError('invalid chunk index or length')
             rec=record_by_seq.get(seq)
             if rec is None or rec.offset!=offset or rec.object_id!=ob or rec.chunk_index!=ix or rec.plain_length!=plen: raise ArchiveError('chunk descriptor does not match DATA record')
             if seq in referenced: raise ArchiveError('DATA record referenced more than once')
