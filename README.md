@@ -42,11 +42,11 @@ The repository now contains an experimental Python CLI:
 
 See [CLI installation and usage](docs/cli.md). The CLI prompts without echo for each operation and does not accept passwords through command-line arguments or save credentials. Python 3.13+ with Unicode 15.1.0 data, `argon2-cffi` 25.1.0, and native libsodium/libzstd libraries are required.
 
-The initial automated test suite passes in the development Linux environment. A GitHub Actions workflow is configured for Windows, Linux, and macOS, but those hosted results and Android Termux have not yet been verified. Do not infer platform support from the workflow configuration alone.
+The current GitHub Actions matrix runs on Ubuntu and Windows. The latest run (commit `73bf6d7`, [CI run 52318954674](https://github.com/dhanzwh/NexaChainHash/actions/runs/52318954674)) passed 53 Python tests and the independent Go reference tests on both platforms. macOS is not in the active matrix and is not verified. Android Termux has not yet been tested on a real device.
 
 ## Security and compatibility status
 
-The implementation is experimental. Existing cryptographic fixtures have not yet been independently reproduced, and a complete byte-exact MANIFEST/FOOTER archive fixture remains pending. The parser and writer have not received independent security review or broad fuzzing. Native-library behavior and filesystem publication semantics require platform testing.
+The implementation is experimental. Primitive, record, and complete-archive fixtures have been independently reproduced by the Go reference suite on Ubuntu and Windows. This is conformance evidence, not an independent security review. Parser fuzzing infrastructure exists, but a recorded fuzz campaign and broader decompression/filesystem adversarial review remain outstanding. Native-library behavior and filesystem publication semantics still require platform-specific validation.
 
 Do not use this alpha build to protect sensitive data. No implementation can protect plaintext or keys from a sufficiently privileged attacker controlling the device while unlocked. Argon2id increases the cost of offline guessing but does not make weak passwords safe. Secret-memory cleanup is best-effort, not guaranteed.
 
