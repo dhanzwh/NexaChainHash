@@ -170,6 +170,12 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
     out=Path(output).expanduser().absolute()
     if out.exists(): raise ArchiveError('output already exists; refusing to overwrite')
     if not out.parent.is_dir(): raise ArchiveError('output parent directory does not exist')
+    if os.name == "nt":
+        for component in (out.parent, *out.parent.parents):
+            if _is_reparse_point(component):
+                raise ArchiveError("output parent contains a symlink or reparse point")
+            if component.exists() and not component.is_dir():
+                raise ArchiveError("output parent contains a non-directory")
     entries=_walk_inputs(sources)
     if not entries: raise ArchiveError('no input files')
     pw=bytearray(normalize_password(password))
