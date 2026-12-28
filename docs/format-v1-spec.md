@@ -1,6 +1,6 @@
 # NXC v1 Container Format Specification
 
-**Status:** Alpha 0.02 normative design candidate  
+**Status:** Alpha 0.05 normative design candidate  
 **Document version:** 0.2.0  
 **Stability:** NOT FROZEN. This is an implementation target for review, not an interoperability guarantee.
 
@@ -179,9 +179,26 @@ Writers MUST reject duplicates after NFC normalization and target-platform colli
 
 ## 9. Compression and decompression
 
-Compression occurs independently per DATA chunk before encryption. ID 0 means stored. ID 1 means a standard Zstandard frame. LZMA2 is deferred and MUST NOT be emitted in v1.0 until a precise framing/profile is added.
+Compression occurs independently per DATA chunk before encryption. ID 0 means stored. ID 1 means one standard Zstandard frame conforming to RFC 8878, subject to the NXC profile below. LZMA2 is deferred and MUST NOT be emitted in v1.0 until a precise framing/profile is added.
 
-Decoders MUST enforce declared output length, configurable file/archive extraction budgets, and codec memory limits. They MUST abort if output differs from the declared length or if the complete compressed payload is not consumed. Codec size hints MUST NOT authorize unbounded allocation.
+### 9.1 NXC Zstandard frame profile
+
+A DATA payload with compression ID 1 MUST contain exactly one ordinary Zstandard frame. The following rules apply:
+
+- The frame content-size field MUST be present and MUST equal the DATA record's declared uncompressed length.
+- The frame MUST NOT reference a dictionary. Its dictionary ID MUST be zero, and no external or embedded dictionary may be required for decoding.
+- The frame checksum flag MUST be zero. NXC relies on the enclosing XChaCha20-Poly1305 authentication tag for payload integrity.
+- The frame window size MUST NOT exceed 16 MiB. This limit applies even when the declared content size is smaller.
+- Skippable frames, concatenated frames, trailing bytes, and any bytes after the single frame are forbidden.
+- Reserved or invalid frame-header values MUST be rejected. A decoder MUST reject malformed or unsupported frame features rather than attempting recovery.
+- Writers MAY choose any Zstandard compression level or compliant encoder strategy. Encoder settings do not change the required frame profile.
+- If a compliant frame cannot be produced within the 17 MiB DATA payload limit, the writer MUST use stored mode (compression ID 0).
+
+The decoder MUST parse and validate the frame header before allocating window-dependent resources. It MUST enforce the 16 MiB window ceiling and the DATA record's declared output length. It MUST consume the entire payload as exactly one frame and produce exactly the declared number of bytes.
+
+### 9.2 Decompression safety
+
+Decoders MUST enforce declared output length, configurable file/archive extraction budgets, and codec memory limits. Codec size hints MUST NOT authorize unbounded allocation. DATA authentication MUST succeed before any decompression begins.
 
 ## 10. Footer and completion
 
@@ -227,7 +244,7 @@ No implementation may claim NXC is unbreakable, government-proof, or immune to a
 
 1. Independently review every header offset and byte count.
 2. Confirm JCS and define exact JSON integer constraints.
-3. Define exact Zstandard frame constraints and decoder window limits.
+3. Define exact Zstandard frame constraints and decoder window limits. **Addressed in Alpha 0.05; requires implementation-level conformance testing.**
 4. Decide whether JSON metadata is acceptable for large archives and constrained devices.
 5. Pin Unicode normalization version and portable path collision behavior.
 6. Specify platform-safe atomic replacement and crash durability.
