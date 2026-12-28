@@ -276,8 +276,6 @@ def test_extract_rejects_symlinked_parent_inside_destination(tmp_path, sample):
     outside = tmp_path / "outside"
     outside.mkdir()
     (destination / "source").mkdir()
-    (destination / "source" / "sub").rmdir()
-    (destination / "source" / "sub").rmdir() if False else None
     # Replace the expected nested directory with a link to a location outside root.
     (destination / "source").rmdir()
     _make_symlink_or_skip(destination / "source", outside, target_is_directory=True)
