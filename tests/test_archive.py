@@ -623,3 +623,30 @@ def test_create_input_budget_accepts_exact_aggregate_limit():
          (1, 2, MAX_LOCAL_EXTRACT_BYTES, 3))
     ]
     _validate_input_limits(entries)
+
+
+
+def test_extract_is_atomic_per_file_not_per_archive(tmp_path, sample):
+    from nxc.format import RECORD_SIZE
+
+    archive = tmp_path / "later-file-tampered.nxc"
+    create_archive(archive, [sample], PASSWORD, kdf_profile=(65536, 2, 1))
+    manifest = inspect_archive(archive, PASSWORD)
+    later = next(item for item in manifest["files"]
+                 if item["path"] == "source/sub/large.bin")
+    first_chunk_offset = int(later["chunks"][0]["offset"])
+
+    raw = bytearray(archive.read_bytes())
+    raw[first_chunk_offset + RECORD_SIZE] ^= 0x01
+    archive.write_bytes(raw)
+
+    destination = tmp_path / "partial-out"
+    with pytest.raises(ArchiveError):
+        extract_archive(archive, destination, PASSWORD)
+
+    # Earlier files may already be published when a later file fails.
+    assert (destination / "source" / "hello.txt").read_text(encoding="utf-8") == (
+        "NXC round-trip test\n" * 1000
+    )
+    # The file whose authentication failed is never published.
+    assert not (destination / "source" / "sub" / "large.bin").exists()
