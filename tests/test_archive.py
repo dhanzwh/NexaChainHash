@@ -601,3 +601,25 @@ def test_create_rejects_junctioned_output_parent(tmp_path, sample):
         create_archive(junction / "archive.nxc", [sample], PASSWORD,
                        kdf_profile=(65536, 2, 1))
     assert list(outside.iterdir()) == []
+
+
+
+def test_create_input_budget_rejects_aggregate_size_over_limit():
+    from nxc.archive import _validate_input_limits, MAX_LOCAL_EXTRACT_BYTES
+
+    entries = [
+        ("oversized.bin", Path("oversized.bin"), "file",
+         (1, 2, MAX_LOCAL_EXTRACT_BYTES + 1, 3))
+    ]
+    with pytest.raises(ArchiveError, match="local 1 TiB archive budget"):
+        _validate_input_limits(entries)
+
+
+def test_create_input_budget_accepts_exact_aggregate_limit():
+    from nxc.archive import _validate_input_limits, MAX_LOCAL_EXTRACT_BYTES
+
+    entries = [
+        ("large.bin", Path("large.bin"), "file",
+         (1, 2, MAX_LOCAL_EXTRACT_BYTES, 3))
+    ]
+    _validate_input_limits(entries)
