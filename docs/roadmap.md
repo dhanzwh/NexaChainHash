@@ -51,7 +51,7 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 - [x] Add and execute Windows CI tests for junctioned destination roots/ancestors, source trees, and archive-output parents (run `52327242498`). Expand coverage to other reparse-point types and dangling targets where feasible.
 - [x] Add and execute a controlled POSIX parent-replacement test proving an already-open directory handle does not redirect publication to a newly inserted symlink (assertion correction verified in run `52323860037`).
 - [x] Use same-directory temporary files and no-overwrite hard-link publication for POSIX archive output and extraction; tests reject symlinked output parents and leaves (run `52327242498`).
-- [x] Clarify and test the per-file atomicity boundary: a file with a failed DATA authentication is not published, but previously completed files are not rolled back.
+- [x] Clarify and test the per-file atomicity boundary: a file with a failed DATA authentication is not published, but previously completed files are not rolled back (run `52328269386`).
 - [ ] Review directory fsync durability, metadata restoration, crash behavior, and cleanup after failures.
 - [ ] Update threat model and CLI limitations to match demonstrated guarantees only.
 
@@ -66,7 +66,8 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 - [ ] Add negative tests for malformed compressed frames, decompression bombs, and resource-limit boundaries.
 - [x] Add fuzz targets for canonical manifest validation and bounded Zstandard decompression.
 - [ ] Expand fuzz targets to full record scanning and authenticated footer validation.
-- [ ] Run a recorded fuzz campaign with fixed time/budget and preserve any discovered regression corpus.
+- [x] Run a fixed-budget Atheris smoke campaign in Ubuntu CI (10 seconds per target); run `52328824886` completed about 130,000 parser/manifest iterations and 1.36 million Zstandard iterations without a reported crash, and retained the generated corpus as a 30-day workflow artifact.
+- [ ] Run a sustained fuzz campaign (hours or longer) with triaged findings and long-term regression-corpus preservation.
 - [x] Open enumerated regular-file sources with POSIX `O_NOFOLLOW`, verify the opened file identity against the enumeration snapshot, and reject replacement or mutation detected during reads. Regression tests cover symlink substitution, regular-file replacement, and in-place modification.
 - [x] Replace path-based source enumeration with POSIX directory-handle traversal using no-follow opens and identity checks when descending into child directories. Regression coverage includes a controlled directory-to-symlink swap.
 - [ ] Review Windows source enumeration and file opening for equivalent handle-relative protections; current checks detect static reparse points but remain path-based.
