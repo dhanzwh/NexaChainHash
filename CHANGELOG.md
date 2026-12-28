@@ -1,6 +1,6 @@
 # Changelog
 
-All notable project changes are recorded here.
+Historical milestone notes are retained here for traceability. The active task tracker is [the roadmap](docs/roadmap.md); no new Alpha milestone labels are being created.
 
 ## [Alpha 0.10] - 2026-12-28
 

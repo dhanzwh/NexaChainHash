@@ -1,6 +1,6 @@
 # Contributing
 
-NXC is in an early architecture phase. Contributions should prioritize correctness, clarity, portability, and security.
+NXC is an experimental executable CLI prototype with an unfrozen candidate format. Contributions should prioritize correctness, clarity, portability, and security.
 
 ## Before contributing
 

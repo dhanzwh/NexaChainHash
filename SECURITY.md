@@ -2,9 +2,9 @@
 
 ## Project status
 
-NXC is experimental. Alpha 0.01 contains design documentation only and is not suitable for protecting sensitive information.
+NXC is an experimental executable CLI prototype using an unfrozen candidate archive format. It is not suitable for protecting sensitive information.
 
-No implementation or format version is currently certified or independently audited. Do not rely on NXC for production confidentiality, integrity, or availability.
+No implementation or format version is certified or independently audited. Do not rely on NXC for production confidentiality, integrity, or availability.
 
 ## Reporting a vulnerability
 
