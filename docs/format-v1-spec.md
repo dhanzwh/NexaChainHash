@@ -149,20 +149,22 @@ The top-level object has exactly:
 - archive_id: lowercase hexadecimal encoding of the header's 16-byte archive ID.
 - files: array sorted by ascending bytewise order of path UTF-8 encodings.
 
+Because interoperable JSON numbers are not safe for the full unsigned 64-bit range, every 64-bit integer in the manifest and footer is encoded as a canonical base-10 string, not a JSON number. Such strings MUST contain no leading plus sign, no leading zero except the value 0, and no exponent or decimal point. Signed timestamp strings use an optional leading minus sign and the same canonical decimal rules. 32-bit values and schema identifiers remain JSON integers.
+
 Each file entry has exactly:
 - id: unique lowercase hexadecimal 16-byte nonzero object ID.
 - path: normalized relative path.
 - kind: file or directory.
-- size: unsigned 64-bit logical size; zero for directories.
-- mtime_ns: nullable signed 64-bit Unix timestamp in nanoseconds.
+- size: canonical decimal string representing unsigned 64-bit logical size; zero for directories.
+- mtime_ns: nullable canonical decimal string representing signed 64-bit Unix timestamp in nanoseconds.
 - mode: nullable portable permission-bit integer.
 - chunks: array, empty for directories and empty files.
 
 Each chunk descriptor has exactly:
-- sequence: DATA record sequence number.
-- index: chunk index.
-- offset: absolute byte offset of the DATA record header from archive start.
-- plain_length: uncompressed length.
+- sequence: canonical decimal string representing the DATA record sequence number.
+- index: JSON integer representing the chunk index.
+- offset: canonical decimal string representing the absolute byte offset of the DATA record header from archive start.
+- plain_length: canonical decimal string representing the uncompressed length.
 
 Paths and file IDs MUST be unique. Every DATA record MUST be referenced exactly once. Chunk indices MUST be contiguous from zero. The sum of chunk plain lengths MUST equal the file size. Directories MUST have zero size and no chunks.
 
@@ -184,10 +186,10 @@ Decoders MUST enforce declared output length, configurable file/archive extracti
 
 FOOTER plaintext is canonical JCS JSON with exactly:
 - schema: integer 1.
-- data_record_count: unsigned 64-bit count.
-- manifest_sequence: unsigned 64-bit sequence number.
-- manifest_offset: unsigned 64-bit absolute offset of MANIFEST record header.
-- total_record_count: unsigned 64-bit count including MANIFEST and FOOTER.
+- data_record_count: canonical decimal string representing an unsigned 64-bit count.
+- manifest_sequence: canonical decimal string representing the sequence number.
+- manifest_offset: canonical decimal string representing the absolute offset of the MANIFEST record header.
+- total_record_count: canonical decimal string representing the total count including MANIFEST and FOOTER.
 
 FOOTER is encrypted with the footer key and authenticated using record AAD. A reader accepts an archive as complete only after authenticating FOOTER, confirming it is the final record, and confirming all counts, sequence numbers, and offsets match records parsed. Missing/truncated footer, invalid tag, inconsistent counts, or trailing bytes make the archive incomplete or invalid.
 
