@@ -41,7 +41,9 @@ jobs:
           cache: false
       - name: Resolve pinned Go reference dependencies
         working-directory: reference/go
-        run: go mod tidy
+        run: |
+          go mod tidy
+          python -c "print(open('go.sum', encoding='utf-8').read())"
       - name: Verify vectors with independent Go implementation
         working-directory: reference/go
         run: go test -v ./...
