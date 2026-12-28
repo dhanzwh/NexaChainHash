@@ -483,3 +483,52 @@ def test_create_rejects_source_modified_while_being_read(tmp_path, monkeypatch):
 
     assert changed
     assert not archive.exists()
+
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX directory-handle source traversal")
+def test_create_rejects_symlink_inside_source_tree(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("outside data", encoding="utf-8")
+    os.symlink(outside, source / "linked")
+
+    with pytest.raises(ArchiveError, match="special files and symlinks"):
+        create_archive(tmp_path / "symlink-tree.nxc", [source], PASSWORD,
+                       kdf_profile=(65536, 2, 1))
+    assert not (tmp_path / "symlink-tree.nxc").exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX directory-handle source traversal")
+def test_create_does_not_follow_directory_replaced_by_symlink_during_walk(tmp_path, monkeypatch):
+    import nxc.archive as archive_module
+
+    source = tmp_path / "source"
+    nested = source / "nested"
+    nested.mkdir(parents=True)
+    (nested / "inside.txt").write_text("inside", encoding="utf-8")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("outside secret", encoding="utf-8")
+    detached = tmp_path / "detached"
+    archive = tmp_path / "directory-swap.nxc"
+
+    original_open = archive_module.os.open
+    swapped = False
+
+    def swap_before_child_open(path, flags, *args, **kwargs):
+        nonlocal swapped
+        if path == "nested" and kwargs.get("dir_fd") is not None and not swapped:
+            nested.rename(detached)
+            os.symlink(outside, nested, target_is_directory=True)
+            swapped = True
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(archive_module.os, "open", swap_before_child_open)
+    with pytest.raises(ArchiveError, match="source directory changed during archive enumeration"):
+        create_archive(archive, [source], PASSWORD, kdf_profile=(65536, 2, 1))
+
+    assert swapped
+    assert not archive.exists()
