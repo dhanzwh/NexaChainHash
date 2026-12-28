@@ -55,9 +55,9 @@ Purpose: make untrusted archive metadata fail closed before it can trigger overs
 - [x] Run the complete suite and independent Go vectors on Linux and Windows.
 
 **Current negative-conformance batch:**
-- [x] Reject non-contiguous DATA and MANIFEST sequence numbers.
-- [x] Reject duplicate or misplaced metadata record types.
-- [x] Reject authenticated FOOTER values that disagree with scanned records.
+- [ ] Reject non-contiguous DATA and MANIFEST sequence numbers (tests added; CI fix pending).
+- [ ] Reject duplicate or misplaced metadata record types (tests added; CI fix pending).
+- [ ] Reject authenticated FOOTER values that disagree with scanned records (tests added; CI fix pending).
 - [ ] Confirm this batch on Linux and Windows CI before marking the matrix complete.
 
 **Next extraction-safety batch plan:**

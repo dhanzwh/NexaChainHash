@@ -224,7 +224,7 @@ def test_scan_rejects_authenticated_but_inconsistent_footer(tmp_path, field, bad
     header = unpack_header(bytes(raw[:140]))
     kek = argon2id(PASSWORD.encode("utf-8"), header["salt"],
                    header["memory"], header["passes"], header["lanes"])
-    master = aead_decrypt(kek, header["nonce"], header["wrapped"], header["prefix"])
+    master = aead_decrypt(bytes(kek), header["nonce"], header["wrapped"], header["prefix"])
     footer_key = hkdf_sha512(master, header["archive_id"], b"NXC-v1/footer")
 
     footer_offset = 600
