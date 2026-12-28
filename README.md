@@ -32,7 +32,7 @@ NXC combines chunk-based compression with password-based authenticated encryptio
 
 These are candidate design choices, not proof of security. The binary format is not frozen.
 
-## Alpha 0.10 implementation
+## Current CLI implementation
 
 The repository now contains an experimental Python CLI:
 

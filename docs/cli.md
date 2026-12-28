@@ -1,4 +1,4 @@
-# NXC Alpha 0.10 CLI
+# NXC CLI
 
 **Status:** Experimental prototype. The v1 format is not frozen. Do not use this build to protect real secrets or irreplaceable data.
 
@@ -44,7 +44,7 @@ The current implementation uses the host Python Unicode database and refuses to 
 ## Known limitations
 
 - This is a first executable prototype, not a frozen or independently audited format implementation.
-- Existing primitive and DATA-record vectors have not yet been independently reproduced. A complete byte-exact MANIFEST/FOOTER fixture is still pending Alpha 0.11.
+- Existing primitive and DATA-record vectors have not yet been independently reproduced. A complete byte-exact MANIFEST/FOOTER fixture is still pending independent conformance work.
 - The parser has a conservative local cap of 1,000,000 records, 512 MiB Argon2 memory, and 1 TiB aggregate extraction size, in addition to format limits.
 - Native library discovery and filesystem publication behavior need testing on each target OS. Termux is not yet verified by this development environment.
 - Secret cleanup is best-effort. Python immutable objects, native library copies, swap, crash dumps, and runtime internals prevent guaranteed RAM erasure.

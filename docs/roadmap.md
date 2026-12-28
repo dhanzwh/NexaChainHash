@@ -6,18 +6,19 @@ This roadmap tracks engineering work by task and workstream. The historical Alph
 
 ### Workstream 1: Independent conformance vectors
 
-**Status: Planned**
+**Status: In progress**
 
 Purpose: verify the cryptographic and serialization fixtures using a second implementation, then publish a complete deterministic archive fixture.
 
 Planned changes:
-- Add a small independent reference harness using a separately implemented cryptographic stack for Argon2id and XChaCha20-Poly1305. Pin its toolchain and dependency versions.
-- Reproduce the existing Argon2id, HKDF-SHA-512, XChaCha20-Poly1305, wrapped-header, and DATA-record expected values. Record which implementation produced each result.
-- Add a complete deterministic archive fixture containing the fixed header, one DATA record, canonical MANIFEST, and canonical FOOTER, including exact offsets, sequences, record counts, and authentication tags.
-- Add a fixture-generation command that is deterministic and explicitly test-only. Never use fixture keys or nonces in real archives.
-- Add tests that compare the implementation against the independent results and parse/verify the complete fixture.
-- Add negative cases for tampering, truncation, non-canonical JSON, record ordering, and footer inconsistencies.
-- Update `docs/test-vectors-v1.md` with reproducible commands, toolchain versions, independent results, and fixture hashes.
+- [x] Add a Go reference harness using `golang.org/x/crypto` v0.31.0 for Argon2id and XChaCha20-Poly1305; pin Go 1.23.0.
+- [ ] Run the independent harness and confirm the existing Argon2id, HKDF-SHA-512, XChaCha20-Poly1305, wrapped-header, and DATA-record values match.
+- [x] Add a deterministic complete archive fixture containing the fixed header, one DATA record, canonical MANIFEST, and canonical FOOTER.
+- [x] Add a deterministic test-only fixture-generation command. Never use fixture keys or nonces in real archives.
+- [x] Add Python known-answer tests and full-fixture reader verification.
+- [x] Add Go reference checks for the primitive values, wrapped header, DATA record, and complete fixture.
+- [ ] Add and verify the full negative conformance matrix for tampering, truncation, non-canonical JSON, record ordering, and footer inconsistencies.
+- [x] Document fixture generation, toolchain versions, fixture layout, and fixture hash in `docs/test-vectors-v1.md`.
 
 Files planned for the first implementation batch:
 - `tests/test_vectors.py`: known-answer and complete-archive conformance tests.

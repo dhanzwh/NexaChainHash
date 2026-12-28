@@ -152,8 +152,37 @@ An implementation test suite MUST include at least these cases:
 
 The expected Argon2id value was generated with argon2-cffi 25.1.0 (Argon2 version 0x13). HKDF-SHA-512 was generated with Python's standard-library HMAC/SHA-512 primitives. XChaCha20-Poly1305 values were generated with libsodium 1.0.18 using its XChaCha20-Poly1305-IETF API. Before this document can be treated as a conformance suite, a second independent implementation MUST reproduce every expected value.
 
-These historical vectors cover primitive and DATA-record paths only. The primitive and DATA-record fixtures remain candidate values pending independent reproduction. They do not yet define a complete archive fixture containing a canonical MANIFEST and FOOTER. That fixture is a remaining Alpha 0.02 task. A full fixture must also test JCS canonicalization, offsets, sequence/count cross-checks, final-record enforcement, and trailing-byte rejection.
+These historical vectors cover primitive and DATA-record paths only. The primitive and DATA-record fixtures remain candidate values pending independent reproduction. They do not yet define a complete archive fixture containing a canonical MANIFEST and FOOTER. A complete deterministic archive fixture is now included in Section 8. A full fixture must also test JCS canonicalization, offsets, sequence/count cross-checks, final-record enforcement, and trailing-byte rejection.
 
 ## 8. Security warning
 
 All keys, passwords, salts, nonces, and IDs in this document are public deterministic test values. They are intentionally predictable and MUST NOT be used for real encryption, password storage, or production archives.
+
+
+## 8. Complete deterministic archive fixture
+
+A complete deterministic fixture is stored at `tests/fixtures/nxc-v1-complete.bin`. It contains the 140-byte header, one stored DATA record, one encrypted canonical MANIFEST, and one encrypted canonical FOOTER. Its total length is 801 bytes and its SHA-256 is:
+
+```text
+eefe3ed682159eacc6b44a6d63b6a1e4fc4bd7c1d20cbf538c06c41f9d00bf67
+```
+
+The fixture uses only public deterministic test material from this document. It MUST NOT be used as a real archive or as a source of production keys/nonces.
+
+| Record | Sequence | Header offset | Payload length |
+|---|---:|---:|---:|
+| DATA | 0 | 140 | 18 |
+| MANIFEST | 1 | 250 | 258 |
+| FOOTER | 2 | 600 | 109 |
+
+The footer declares one DATA record, MANIFEST sequence 1, MANIFEST offset 250, and three total records. The final FOOTER record ends at byte 801 with no trailing bytes.
+
+Regenerate the fixture from the repository root:
+
+```sh
+python scripts/generate_test_fixture.py tests/fixtures/nxc-v1-complete.bin
+```
+
+The Python generator is a reproducibility tool for the repository implementation, not an independent cryptographic implementation. The separate Go reference harness under `reference/go` uses `golang.org/x/crypto` v0.31.0 for Argon2id and XChaCha20-Poly1305 and independently checks the primitive vectors, wrapped header, DATA record, and complete archive fixture. CI runs this harness with Go 1.23.0. Its independent reproduction status MUST remain pending until that CI job has actually passed.
+
+The Python test suite checks the expected primitive values, deterministic fixture hash, and full archive reader verification. These tests do not by themselves count as independent reproduction.
