@@ -1,6 +1,6 @@
 # NXC Architecture
 
-**Document status:** Draft for Alpha 0.01  
+**Document status:** Architecture overview for Alpha 0.02  
 **Normative status:** Non-normative. Subject to cryptographic and implementation review.
 
 ## 1. Design goals
@@ -128,4 +128,4 @@ No partial plaintext should be accepted as a successful extraction. Extraction s
 
 The design cannot protect plaintext or keys from a sufficiently privileged attacker controlling a device while the archive is unlocked. It cannot prevent password capture, coercion, or all side-channel attacks. Offline password guessing remains possible; Argon2id increases the cost per guess but does not make weak passwords safe.
 
-The complete format and implementation require independent review before any production security claim.
+The byte-level candidate is documented in [format-v1-spec.md](format-v1-spec.md). It remains under review and is not frozen. The complete format and implementation require independent review before any production security claim.
