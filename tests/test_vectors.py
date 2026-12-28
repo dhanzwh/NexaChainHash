@@ -2,10 +2,12 @@ from __future__ import annotations
 import hashlib
 import subprocess
 import sys
+import pytest
 from pathlib import Path
 
 from nxc.archive import inspect_archive
 from nxc.crypto import argon2id, aead_decrypt, aead_encrypt, hkdf_sha512
+from nxc.format import FormatError, pack_record, unpack_record
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "fixtures" / "nxc-v1-complete.bin"
@@ -50,3 +52,17 @@ def test_complete_archive_fixture_is_deterministic_and_valid(tmp_path):
     assert manifest["files"][0]["path"] == "vector.txt"
     assert manifest["files"][0]["chunks"][0]["offset"] == "140"
     assert len(fixture) == 801
+
+
+
+def test_compressed_record_payload_must_be_smaller_than_plaintext():
+    nonce = bytes(range(24))
+    object_id = bytes(range(1, 17))
+
+    smaller = pack_record(1, 0, object_id, 0, 1, 10, 9, nonce)
+    assert unpack_record(smaller, 0, 76).payload_length == 9
+
+    for payload_length in (10, 11):
+        invalid = pack_record(1, 0, object_id, 0, 1, 10, payload_length, nonce)
+        with pytest.raises(FormatError, match="smaller than plaintext"):
+            unpack_record(invalid, 0, 76)
