@@ -44,9 +44,9 @@ The current implementation uses the host Python Unicode database and refuses to 
 ## Known limitations
 
 - This is a first executable prototype, not a frozen or independently audited format implementation.
-- Existing primitive and DATA-record vectors have not yet been independently reproduced. A complete byte-exact MANIFEST/FOOTER fixture is still pending independent conformance work.
+- The primitive, wrapped-header, DATA-record, and complete deterministic archive fixture have been independently reproduced by the Go reference harness in Ubuntu and Windows CI. This is conformance evidence, not a security audit or format freeze.
 - The parser has a conservative local cap of 1,000,000 records, 512 MiB Argon2 memory, and 1 TiB aggregate extraction size, in addition to format limits.
-- Native library discovery and filesystem publication behavior need testing on each target OS. Termux is not yet verified by this development environment.
+- Native library discovery and filesystem publication behavior need testing on each target OS. Termux is not yet verified by hosted CI or a device run.
 - Secret cleanup is best-effort. Python immutable objects, native library copies, swap, crash dumps, and runtime internals prevent guaranteed RAM erasure.
 - Extraction uses same-directory temporary files and hard-link publication to avoid overwriting an existing target. Filesystems without hard-link support may reject extraction.
 - Extraction's current path-based checks are not race-free against a concurrent hostile process that can modify the destination tree, replace parent directories, or insert symlinks/junctions during the operation. Use a destination directory not writable by untrusted local processes. This limitation is under active review; do not treat the current checks as a sandbox boundary.

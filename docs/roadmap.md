@@ -12,12 +12,12 @@ Purpose: verify the cryptographic and serialization fixtures using a second impl
 
 Planned changes:
 - [x] Add a Go reference harness using `golang.org/x/crypto` v0.31.0 for Argon2id and XChaCha20-Poly1305; pin Go 1.23.0.
-- [ ] Run the independent harness and confirm the existing Argon2id, HKDF-SHA-512, XChaCha20-Poly1305, wrapped-header, and DATA-record values match.
+- [x] Run the independent Go harness and confirm the Argon2id, HKDF-SHA-512, XChaCha20-Poly1305, wrapped-header, DATA-record, and complete archive fixture values match on Ubuntu and Windows CI.
 - [x] Add a deterministic complete archive fixture containing the fixed header, one DATA record, canonical MANIFEST, and canonical FOOTER.
 - [x] Add a deterministic test-only fixture-generation command. Never use fixture keys or nonces in real archives.
 - [x] Add Python known-answer tests and full-fixture reader verification.
 - [x] Add Go reference checks for the primitive values, wrapped header, DATA record, and complete fixture.
-- [ ] Add and verify the full negative conformance matrix for tampering, truncation, non-canonical JSON, record ordering, and footer inconsistencies.
+- [x] Add and verify negative conformance coverage for tampering, truncation, non-canonical JSON, record ordering, duplicate metadata, and authenticated footer inconsistencies.
 - [x] Document fixture generation, toolchain versions, fixture layout, and fixture hash in `docs/test-vectors-v1.md`.
 
 Files planned for the first implementation batch:
@@ -55,13 +55,13 @@ Purpose: make untrusted archive metadata fail closed before it can trigger overs
 - [x] Run the complete suite and independent Go vectors on Linux and Windows.
 
 **Current negative-conformance batch:**
-- [ ] Reject non-contiguous DATA and MANIFEST sequence numbers (tests added; CI fix pending).
-- [ ] Reject duplicate or misplaced metadata record types (tests added; CI fix pending).
-- [ ] Reject authenticated FOOTER values that disagree with scanned records (tests added; CI fix pending).
-- [ ] Confirm this batch on Linux and Windows CI before marking the matrix complete.
+- [x] Reject non-contiguous DATA and MANIFEST sequence numbers; verified on Ubuntu and Windows.
+- [x] Reject duplicate or misplaced metadata record types; verified on Ubuntu and Windows.
+- [x] Reject authenticated FOOTER values that disagree with scanned records; verified on Ubuntu and Windows.
+- [x] Confirm this batch on Linux and Windows CI (run 52315722968, commit 44e2018).
 
-**Next extraction-safety batch plan:**
-- [ ] Document the current path-based extraction race limitation and safe operating assumptions.
+**Next extraction-safety batch (planned):**
+- [x] Document the current path-based extraction race limitation and safe operating assumptions.
 - [ ] Review directory creation and file publication for symlink, junction, and reparse-point handling on Linux and Windows.
 - [ ] Design platform-specific no-follow directory traversal; do not assume Python `dir_fd` support is portable.
 - [ ] Add deterministic tests for pre-existing symlink/junction targets, parent replacement, and destination races where the platform permits.

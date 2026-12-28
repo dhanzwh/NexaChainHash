@@ -75,9 +75,9 @@ KDF resource ceilings must be checked before running Argon2id. Decompression mus
 6. Unknown or unsupported cryptographic suites fail closed.
 7. KDF parameters are bounded before expensive work.
 8. Extraction does not publish partial output as a successful file.
-11. Extraction path checks are not currently guaranteed race-free against a concurrent process that can replace destination directories or insert links.
-9. Secret keys and password material are not written to logs.
-10. The project makes no “unbreakable” or government-proof security claim.
+9. Extraction path checks are not currently guaranteed race-free against a concurrent process that can replace destination directories or insert links.
+10. Secret keys and password material are not written to logs.
+11. The project makes no “unbreakable” or government-proof security claim.
 
 ## 9. Validation requirements
 

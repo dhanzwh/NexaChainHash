@@ -1,6 +1,6 @@
 # NXC v1 Deterministic Test Vectors
 
-**Status:** Historical Alpha 0.02 review fixtures; DATA-record AAD matches the Alpha 0.09 candidate again, pending independent reproduction  
+**Status:** Independently reproduced by the Go reference harness in Ubuntu and Windows CI; candidate format remains unfrozen  
 **Document version:** 0.2.1  
 **Purpose:** Verify primitive APIs, byte serialization, key derivation, key wrapping, and DATA-record authentication. These fixtures do not freeze the format.
 
@@ -150,9 +150,9 @@ An implementation test suite MUST include at least these cases:
 
 ## 7. Reproducibility and review status
 
-The expected Argon2id value was generated with argon2-cffi 25.1.0 (Argon2 version 0x13). HKDF-SHA-512 was generated with Python's standard-library HMAC/SHA-512 primitives. XChaCha20-Poly1305 values were generated with libsodium 1.0.18 using its XChaCha20-Poly1305-IETF API. Before this document can be treated as a conformance suite, a second independent implementation MUST reproduce every expected value.
+The expected Argon2id value was generated with argon2-cffi 25.1.0 (Argon2 version 0x13). HKDF-SHA-512 was generated with Python's standard-library HMAC/SHA-512 primitives. XChaCha20-Poly1305 values were generated with libsodium 1.0.18 using its XChaCha20-Poly1305-IETF API. The Go reference harness under `reference/go` independently reproduces these values in CI. This establishes byte-level conformance for the listed fixtures, not cryptographic security or a frozen format.
 
-These historical vectors cover primitive and DATA-record paths only. The primitive and DATA-record fixtures remain candidate values pending independent reproduction. They do not yet define a complete archive fixture containing a canonical MANIFEST and FOOTER. A complete deterministic archive fixture is now included in Section 8. A full fixture must also test JCS canonicalization, offsets, sequence/count cross-checks, final-record enforcement, and trailing-byte rejection.
+These historical vectors cover primitive and DATA-record paths only. The primitive and DATA-record fixtures have been independently reproduced by the Go harness. They do not yet define a complete archive fixture containing a canonical MANIFEST and FOOTER. A complete deterministic archive fixture is now included in Section 8. A full fixture must also test JCS canonicalization, offsets, sequence/count cross-checks, final-record enforcement, and trailing-byte rejection.
 
 ## 8. Security warning
 
@@ -183,6 +183,6 @@ Regenerate the fixture from the repository root:
 python scripts/generate_test_fixture.py tests/fixtures/nxc-v1-complete.bin
 ```
 
-The Python generator is a reproducibility tool for the repository implementation, not an independent cryptographic implementation. The separate Go reference harness under `reference/go` uses `golang.org/x/crypto` v0.31.0 for Argon2id and XChaCha20-Poly1305 and independently checks the primitive vectors, wrapped header, DATA record, and complete archive fixture. CI runs this harness with Go 1.23.0. Its independent reproduction status MUST remain pending until that CI job has actually passed.
+The Python generator is a reproducibility tool for the repository implementation, not an independent cryptographic implementation. The separate Go reference harness under `reference/go` uses `golang.org/x/crypto` v0.31.0 for Argon2id and XChaCha20-Poly1305 and independently checks the primitive vectors, wrapped header, DATA record, and complete archive fixture. CI runs this harness with Go 1.23.0. The independent Go harness passed on Ubuntu and Windows in CI run 52315722968.
 
 The Python test suite checks the expected primitive values, deterministic fixture hash, and full archive reader verification. These tests do not by themselves count as independent reproduction.
