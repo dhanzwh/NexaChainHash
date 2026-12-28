@@ -22,28 +22,35 @@ All notable project changes are recorded here.
 - No production security or cross-platform compatibility claim.
 
 
-## Next planned upgrade: Alpha 0.09
+## [Alpha 0.09] - 2026-12-28
 
-**Planned feature: One-time password handling rules and independent test-vector reproduction**
+### Added
+- Defined per-operation password entry: every separate operation that accesses an encrypted archive requires explicit password entry again, including inspection/listing and extraction.
+- Prohibited persistent password, KEK, and unwrapped master-key storage and automatic-unlock caching in the NXC v1 application model.
+- Defined short-lived secret handling and best-effort cleanup expectations, without claiming guaranteed memory erasure.
+- Clarified that the password can be re-entered and is not a cryptographically single-use token.
 
-- Define the password as per-operation input: archive creation, inspection/opening, and extraction each require explicit password entry.
-- Prohibit persistent password storage by the NXC application, archive format, configuration, logs, or unattended credential caching. Clarify that a password may be re-entered and is not a cryptographically single-use token.
-- Define the lifetime and cleanup expectations for in-memory password, KEK, and unwrapped master-key material after each operation.
-- Regenerate the DATA-record fixture using the Alpha 0.08 record-AAD construction.
-- Independently reproduce primitive, header, and DATA-record fixtures with a second implementation.
+### Changed
+- Removed password rotation from the NXC v1 feature requirements.
+- Restored record AAD to the exact 68-byte fixed-header prefix plus the complete 76-byte record header.
+- Restored the existing DATA-record fixture's AAD construction as the current candidate, pending independent reproduction.
+- Superseded the Alpha 0.08 password-rotation proposal.
+
+### Not implemented or verified
+- No archive parser, writer, encryption engine, or CLI.
+- No independent test-vector reproduction or complete MANIFEST/FOOTER fixture yet.
+- No verified cross-platform secret-memory erasure guarantee.
+
+## Next planned upgrade: Alpha 0.10
+
+**Planned feature: Independent test-vector reproduction and complete archive fixture**
+
+- Independently reproduce Argon2id, HKDF-SHA-512, XChaCha20-Poly1305, header-wrapping, and DATA-record fixtures using independent implementations.
 - Add a complete canonical MANIFEST and FOOTER archive fixture with exact offsets, sequences, and record counts.
 - Add negative vectors for malformed canonical JSON, tampering, truncation, record-order errors, and footer inconsistencies.
 - Document reproducible fixture-generation commands and exact dependency versions.
 
-- Regenerate the DATA-record fixture using the Alpha 0.08 record-AAD construction.
-- Independently reproduce Argon2id, HKDF-SHA-512, XChaCha20-Poly1305, header, and DATA-record fixtures with a second implementation.
-- Add a complete canonical MANIFEST and FOOTER archive fixture with exact offsets, sequences, and record counts.
-- Add negative vectors for malformed JCS, record substitution/reordering, truncation, trailing bytes, and footer inconsistencies.
-- Record exact tool/library versions and reproducible generation instructions.
-
-Alpha 0.08 also corrects record AAD: the earlier construction authenticated password-specific salt/KDF fields and could not support rewrapping without changing record tags. The update binds immutable header identity fields instead and marks the old DATA-record fixture stale pending regeneration.
-
-This is a plan only. Alpha 0.09 is not implemented or released by this entry.
+This is a plan only. Alpha 0.10 is not implemented or released by this entry.
 
 
 ## [Alpha 0.07] - 2026-12-28

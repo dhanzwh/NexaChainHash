@@ -1,6 +1,6 @@
 # NXC v1 Deterministic Test Vectors
 
-**Status:** Historical Alpha 0.02 review fixtures; DATA-record AAD superseded by Alpha 0.08  
+**Status:** Historical Alpha 0.02 review fixtures; DATA-record AAD matches the Alpha 0.09 candidate again, pending independent reproduction  
 **Document version:** 0.2.1  
 **Purpose:** Verify primitive APIs, byte serialization, key derivation, key wrapping, and DATA-record authentication. These fixtures do not freeze the format.
 
@@ -125,7 +125,7 @@ Expected 76-byte record header:
 d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeef
 ```
 
-**This DATA-record fixture is stale and MUST NOT be used as an Alpha 0.08 conformance vector.** It uses the pre-Alpha 0.08 AAD construction (header bytes 0–67 plus the record header). The current candidate construction is fixed-header bytes 0–23, followed by bytes 52–67 (archive ID), followed by the complete 76-byte record header. A replacement fixture must be regenerated from the current specification and independently reproduced before format freeze. The AEAD nonce remains the record nonce above. Expected ciphertext followed by tag:
+The Alpha 0.08 AAD change was superseded in Alpha 0.09. The current candidate again uses the exact concatenation of fixed-header bytes 0–67 and the complete 76-byte record header, which is the construction used to generate this fixture. The existing expected ciphertext and tag therefore remain the candidate expected values. They still require independent reproduction before format freeze. Expected ciphertext followed by tag:
 
 ```text
 c34bada5b76c7a4cbc9710ffc733aff7765a4910ce365fcd391b274d48cfb3e1d44d
@@ -152,7 +152,7 @@ An implementation test suite MUST include at least these cases:
 
 The expected Argon2id value was generated with argon2-cffi 25.1.0 (Argon2 version 0x13). HKDF-SHA-512 was generated with Python's standard-library HMAC/SHA-512 primitives. XChaCha20-Poly1305 values were generated with libsodium 1.0.18 using its XChaCha20-Poly1305-IETF API. Before this document can be treated as a conformance suite, a second independent implementation MUST reproduce every expected value.
 
-These historical vectors cover primitive and DATA-record paths only. The primitive vectors remain useful for their stated primitive inputs; the DATA-record fixture is not current because its AAD changed in Alpha 0.08. They do not yet define a complete archive fixture containing a canonical MANIFEST and FOOTER. That fixture is a remaining Alpha 0.02 task. A full fixture must also test JCS canonicalization, offsets, sequence/count cross-checks, final-record enforcement, and trailing-byte rejection.
+These historical vectors cover primitive and DATA-record paths only. The primitive and DATA-record fixtures remain candidate values pending independent reproduction. They do not yet define a complete archive fixture containing a canonical MANIFEST and FOOTER. That fixture is a remaining Alpha 0.02 task. A full fixture must also test JCS canonicalization, offsets, sequence/count cross-checks, final-record enforcement, and trailing-byte rejection.
 
 ## 8. Security warning
 

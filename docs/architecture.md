@@ -27,7 +27,7 @@ No custom cipher, MAC, KDF, or random-number generator will be designed by this 
 2. Generate a fresh 128-bit password salt.
 3. Encode the password using a precisely specified Unicode policy. The current proposal is Unicode NFC followed by UTF-8. The exact normalization version and handling of invalid input must be specified and tested before the format is frozen.
 4. Run Argon2id with the stored, validated parameters to derive a 32-byte key-encryption key (KEK).
-5. Use XChaCha20-Poly1305 to wrap the master key. The wrapped master key is authenticated against the exact header prefix (bytes 0–67). Record AAD binds immutable header bytes 0–23 and archive ID bytes 52–67, plus the complete record header. Password-specific KDF parameters and salt are excluded from record AAD so password rotation can replace the envelope without invalidating records.
+5. Use XChaCha20-Poly1305 to wrap the master key. The wrapped master key is authenticated against the exact header prefix (bytes 0–67). Record AAD binds that same 68-byte fixed-header prefix plus the complete record header.
 6. Use HKDF-SHA-512 with the archive identifier and distinct context labels to derive independent keys for data, manifest, and footer records. The v1 candidate does not define a separate index key; the encrypted manifest is the authenticated index.
 
 The exact v1 candidate context labels are `NXC-v1/data`, `NXC-v1/manifest`, and `NXC-v1/footer`. Labels are case-sensitive ASCII byte strings with no terminating NUL. Labels are domain-separation inputs, not secret values.
@@ -104,18 +104,13 @@ Zstandard is the proposed default. LZMA2 is an optional high-compression mode. T
 
 CPU-only operation is mandatory. SIMD and multithreading may be used where supported. GPU acceleration is optional and applies to suitable compression workloads only. GPU availability must never be a security requirement or a condition for opening an archive.
 
-## 9. Password changes
+## 9. Per-operation password handling
 
-A password change should:
+Each separate operation that accesses an encrypted archive requires explicit password entry, including inspection/listing and extraction. The password is never stored in the archive and the application must not persist or automatically reuse it between operations. A later operation may use the same password, but the user must enter it again.
 
-1. Authenticate the existing archive and unwrap the master key.
-2. Generate a fresh password salt and wrapping nonce.
-3. Derive a new KEK from the new password.
-4. Rewrap the same master key with a new KEK, fresh salt, and fresh wrap nonce. Record AAD excludes mutable password-envelope fields.
-5. Build a same-directory temporary archive containing the new header and an exact byte-for-byte copy of the encrypted record stream.
-6. Fully validate and sync the temporary archive, then atomically replace the source only when the platform provides the required semantics. Never overwrite the source in place.
+The application should use no-echo terminal input where interactive, avoid command-line arguments and environment variables for secrets, and never log credentials or derived keys. Password, KEK, and master-key buffers should be kept only as long as required and cleared on a best-effort basis. Guaranteed erasure from operating-system memory, swap, crash dumps, or runtime copies cannot be promised.
 
-File contents do not need to be re-encrypted when only the password changes. The update procedure must prevent power loss from leaving the archive in an ambiguous or unrecoverable state.
+Password rotation is not part of the current v1 feature scope. Any future password-change feature requires separate design review.
 
 ## 10. Failure behavior
 
@@ -129,4 +124,4 @@ No partial plaintext should be accepted as a successful extraction. Extraction s
 
 The design cannot protect plaintext or keys from a sufficiently privileged attacker controlling a device while the archive is unlocked. It cannot prevent password capture, coercion, or all side-channel attacks. Offline password guessing remains possible; Argon2id increases the cost per guess but does not make weak passwords safe.
 
-The byte-level candidate is documented in [format-v1-spec.md](format-v1-spec.md). The original DATA-record fixture in [test-vectors-v1.md](test-vectors-v1.md) uses the superseded record-AAD construction and must be regenerated before it can serve as a v1 conformance vector. Both remain under review and are not frozen. The complete format and implementation require independent review before any production security claim.
+The byte-level candidate is documented in [format-v1-spec.md](format-v1-spec.md). The DATA-record fixture in [test-vectors-v1.md](test-vectors-v1.md) uses the current complete-header-prefix record-AAD construction, but still requires independent reproduction. Both remain under review and are not frozen. The complete format and implementation require independent review before any production security claim.

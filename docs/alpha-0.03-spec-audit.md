@@ -156,3 +156,14 @@ Alpha 0.08 corrects candidate record AAD to bind fixed-header bytes 0–23, arch
 The candidate rotation procedure requires full source authentication, a stable locked source, a same-directory exclusive temporary file, byte-for-byte copying of the encrypted record stream, validation under the new password, file synchronization, and atomic replacement. It defines fail-safe behavior where atomic replacement is unavailable and forbids automatic promotion of abandoned temporary files.
 
 **A03-05 status: specified at candidate level, not implemented or platform-verified.** The revised record-AAD rule changes the earlier DATA-record fixture's AAD. That fixture is marked stale pending regeneration and independent reproduction. No crash-injection or filesystem durability tests have been run.
+
+
+## 10. Alpha 0.09 password-model correction
+
+The project owner clarified that the intended model is **per-operation password entry**, not password rotation. Every separate operation that accesses an encrypted archive (including inspection/listing and extraction) requires explicit password entry again. The same password can be reused by the user, but NXC must not remember or automatically reuse it.
+
+Password rotation is not required for NXC v1 and is removed from the normative candidate. The Alpha 0.08 record-AAD exclusion of password-envelope fields was introduced only to support rotation; Alpha 0.09 supersedes that change. Record AAD is restored to the exact 68-byte fixed-header prefix plus the complete 76-byte record header. This also restores the original DATA-record fixture's AAD construction; the fixture is no longer stale for this reason, although it still needs independent reproduction.
+
+The password is never stored in the archive. The application must not persist passwords, KEKs, or unwrapped master keys in settings, logs, telemetry, crash reports, credential stores, or unattended caches. Secret buffers should be short-lived and cleared on a best-effort basis, without claiming guaranteed erasure from system memory or runtime copies.
+
+**A03-05 disposition: password-rotation requirement deferred outside NXC v1.** The candidate format no longer defines a password-rotation transaction. This is a scope decision, not a completed implementation.

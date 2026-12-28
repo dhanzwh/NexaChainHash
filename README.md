@@ -2,7 +2,7 @@
 
 **NexaChainHash** is the working name of a cross-platform archive and compression format using the .nxc extension.
 
-> **Version:** Alpha 0.08  
+> **Version:** Alpha 0.09  
 > **Status:** Normative format candidate under review  
 > **Security status:** Experimental design. Not suitable for protecting real secrets.
 
@@ -38,9 +38,9 @@ These are design choices and candidates, not proof of security. The binary forma
 
 ## Project status
 
-Alpha 0.01 established the repository and initial threat model. Alpha 0.03 is performing specification verification. Alpha 0.07 pinned Unicode 15.1.0 normalization and case folding, and defined conservative cross-platform path, filename, collision, and length rules. Alpha 0.08 defines candidate crash-safe password rotation and corrects record AAD so mutable password-envelope fields can change without invalidating the encrypted record stream. Rotation requires a full physical copy of the encrypted stream, temporary free space, full validation, and atomic replacement where supported. These rules remain subject to independent review and conformance testing.
+Alpha 0.01 established the repository and initial threat model. Alpha 0.03 is performing specification verification. Alpha 0.07 pinned Unicode 15.1.0 normalization and case folding, and defined conservative cross-platform path, filename, collision, and length rules. Alpha 0.09 defines per-operation password entry: each separate archive operation requires the user to enter the password again, and NXC must not persist or automatically reuse it. Password rotation is not a required v1 feature. Record authentication binds the complete fixed-header prefix and record header. These rules remain subject to independent review and conformance testing.
 
-There is **no production-ready archive writer, reader, encryption implementation, or compatibility guarantee**. Password rotation is specified only; it is not implemented or tested. Do not use this project to store sensitive data.
+There is **no production-ready archive writer, reader, encryption implementation, or compatibility guarantee**. Password rotation is outside the current v1 feature scope. Passwords and derived keys are not stored persistently by the format or application. Do not use this project to store sensitive data.
 
 ## Documentation
 

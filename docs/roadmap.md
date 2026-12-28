@@ -84,7 +84,7 @@ No custom cryptographic primitive is permitted.
 NXC must not be described as production-secure until the complete construction and implementation have passed independent review and the project has a documented security response process.
 
 
-## Alpha 0.08: Crash-safe password rotation design
+## Alpha 0.08: Password rotation proposal (superseded in Alpha 0.09)
 
 - [x] Define password rotation as master-key rewrapping, not content re-encryption.
 - [x] Correct record AAD to exclude mutable password-envelope fields while binding immutable header identity and archive ID.
@@ -95,27 +95,27 @@ NXC must not be described as production-secure until the complete construction a
 - [x] Define fail-safe behavior and explicit alternate-output fallback when atomic replacement is unavailable.
 - [x] Add headless CLI test requirements for interruption and recovery across Windows, Linux, macOS, and Android Termux.
 
-**Exit gate:** Candidate specification complete; implementation and platform verification remain outstanding. The original archive must remain usable if rotation is interrupted before publication. A completed rotation must produce an archive whose new password unwraps the same master key and whose encrypted record stream is byte-for-byte unchanged. No implementation or platform guarantee may be claimed without tests on that platform.
+**Disposition:** Superseded. Password rotation is not required for NXC v1. Alpha 0.09 restores record AAD to bind the complete 68-byte fixed-header prefix and defines per-operation password entry instead.
 
-## Next planned upgrade: Alpha 0.09
+## Alpha 0.09: Per-operation password authentication
 
-**Feature: One-time password handling rules and independent test-vector reproduction**
+- [x] Require explicit password entry for every separate archive-access operation, including inspection/listing and extraction.
+- [x] Clarify that the password may be re-entered and is not cryptographically single-use.
+- [x] Prohibit persistent password/key storage and automatic unlock caching.
+- [x] Define short-lived secret handling and best-effort cleanup without claiming guaranteed RAM erasure.
+- [x] Remove password rotation from the NXC v1 feature requirements.
+- [x] Restore record AAD to the complete fixed-header prefix (bytes 0–67) plus the complete record header.
+- [x] Restore the existing DATA-record fixture as the current candidate AAD construction, pending independent reproduction.
 
-- [ ] Specify that each archive operation requires the user to enter the password again; NXC must not persist or automatically reuse it.
-- [ ] Distinguish per-operation password entry from a cryptographically single-use password.
-- [ ] Define in-memory secret lifetime and best-effort cleanup expectations for passwords, KEKs, and unwrapped master keys.
-- [ ] Regenerate the DATA-record fixture using the Alpha 0.08 record-AAD construction.
-- [ ] Independently reproduce the existing primitive and header fixtures with a second implementation.
-- [ ] Add a complete canonical MANIFEST and FOOTER archive fixture.
+**Exit gate:** Password persistence behavior is unambiguous. The archive never contains the password, and each separate access operation requires the user to enter it again. No claim of guaranteed secret-memory erasure is permitted.
+
+## Next planned upgrade: Alpha 0.10
+
+**Feature: Independent test-vector reproduction and complete archive fixture**
+
+- [ ] Independently reproduce Argon2id, HKDF-SHA-512, XChaCha20-Poly1305, header-wrapping, and DATA-record fixtures using independent implementations.
+- [ ] Add a complete canonical MANIFEST and FOOTER archive fixture with exact offsets, sequences, and record counts.
 - [ ] Add negative vectors for malformed canonical JSON, tampering, truncation, record-order errors, and footer inconsistencies.
 - [ ] Document reproducible fixture-generation commands and exact dependency versions.
 
-**Exit gate:** Password persistence behavior is unambiguous, current fixtures are independently reproduced, and a complete archive fixture is byte-exact. Do not claim cross-platform secret-memory erasure because ordinary application runtimes and operating systems cannot guarantee it.
-
-- [ ] Regenerate the DATA-record fixture using the Alpha 0.08 record-AAD construction.
-- [ ] Independently reproduce the existing primitive and header fixtures with a second implementation.
-- [ ] Add a complete canonical MANIFEST and FOOTER archive fixture.
-- [ ] Add negative vectors for malformed canonical JSON, tampering, truncation, record-order errors, and footer inconsistencies.
-- [ ] Document reproducible fixture-generation commands and exact dependency versions.
-
-**Exit gate:** All current fixtures must be independently reproduced and a complete archive fixture must be byte-exact before the format candidate advances toward implementation freeze.
+**Exit gate:** Current fixtures are independently reproduced and a complete archive fixture is byte-exact before the format candidate advances toward implementation freeze.
