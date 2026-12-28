@@ -47,6 +47,8 @@ There is **no production-ready archive writer, reader, encryption implementation
 - [Architecture](docs/architecture.md)
 - [Threat model](docs/threat-model.md)
 - [Alpha 0.02 format specification](docs/format-v1-spec.md)
+- [Test-vector plan and requirements](docs/test-vectors.md)
+- [Initial deterministic test vectors](docs/test-vectors-v1.md)
 - [Historical structural draft](docs/format-v1-draft.md)
 - [Roadmap](docs/roadmap.md)
 - [Security policy](SECURITY.md)
