@@ -96,11 +96,11 @@ The specification uses JCS and decimal strings for 64-bit quantities, but still 
 
 **Remaining verification:** Independently review these rules and add positive/negative fixtures for boundary values, wrong types, duplicate keys, non-canonical JCS input, and inconsistent cross-references. This finding is addressed at the candidate-specification level, not closed for format freeze.
 
-### A03-04: Unicode and path collision policy is not fully portable
+### A03-04: Unicode and path collision policy is not fully portable (candidate rules added in Alpha 0.07)
 
-NFC is required, but the Unicode version is not pinned. Platform-specific filename collisions and reserved names are not exhaustively defined.
+**Alpha 0.07 update:** The candidate specification pins NFC normalization and Unicode Default Full Case Folding to Unicode 15.1.0. It defines conservative component restrictions, Windows reserved-name rejection, UTF-8 component and relative-path limits, deterministic collision keys, parent-directory spelling checks, and file/directory hierarchy conflict rejection.
 
-**Required resolution:** Pin the normalization data/version and define deterministic cross-platform collision rejection rules.
+**Remaining verification:** Add positive and negative path fixtures, then run the same CLI conformance suite on Windows, Linux, macOS, and Android Termux. This finding is specified at candidate level, not closed for format freeze.
 
 ### A03-05: Crash-safe header replacement for password changes is not specified
 
@@ -140,3 +140,8 @@ The next task should be selected only after reviewing this audit. No archive eng
 ## 7. Alpha 0.06 audit update
 
 The specification now has a strict candidate JSON schema and numeric-validation section. This update was a documentation change only. No parser was implemented, no JSON conformance tests were executed, and no independent review has yet confirmed interoperability. The A03-03 finding is therefore **specified but not independently verified**.
+
+
+## 8. Alpha 0.07 audit update
+
+The candidate path policy now pins Unicode 15.1.0 normalization and default full case folding, rejects a conservative set of cross-platform hazardous names, and defines deterministic collision and hierarchy checks. The README and contribution guidance establish a headless CLI testing target for Windows, Linux, macOS, and Android Termux. No executable path-validation code or cross-platform tests exist yet. A03-04 is therefore **specified but not independently verified**.

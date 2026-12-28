@@ -2,7 +2,7 @@
 
 **NexaChainHash** is the working name of a cross-platform archive and compression format using the .nxc extension.
 
-> **Version:** Alpha 0.06  
+> **Version:** Alpha 0.07  
 > **Status:** Normative format candidate under review  
 > **Security status:** Experimental design. Not suitable for protecting real secrets.
 
@@ -38,7 +38,7 @@ These are design choices and candidates, not proof of security. The binary forma
 
 ## Project status
 
-Alpha 0.01 established the repository and initial threat model. Alpha 0.03 is performing specification verification. Alpha 0.06 has added explicit DATA payload bounds, a constrained Zstandard frame profile, and strict candidate JSON schema and numeric validation rules. These rules remain subject to independent review and conformance testing.
+Alpha 0.01 established the repository and initial threat model. Alpha 0.03 is performing specification verification. Alpha 0.07 has pinned Unicode 15.1.0 normalization and case folding, and defined conservative cross-platform path, filename, collision, and length rules. Earlier milestones also defined DATA payload bounds, a constrained Zstandard frame profile, and strict candidate JSON schema and numeric validation rules. These rules remain subject to independent review and conformance testing.
 
 There is **no production-ready archive writer, reader, encryption implementation, or compatibility guarantee**. Do not use this project to store sensitive data.
 
@@ -54,6 +54,10 @@ There is **no production-ready archive writer, reader, encryption implementation
 - [Security policy](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
+
+## Command-line and platform testing
+
+NXC development and conformance tests MUST be runnable without a graphical interface. The planned test workflow targets Windows (PowerShell or Command Prompt), Linux, macOS, and Android through Termux. Scripts SHOULD use portable command-line tools and document platform-specific prerequisites. A test MUST NOT be described as cross-platform until it has actually been run on the claimed platforms; unavailable platforms must be reported explicitly.
 
 ## Development principles
 

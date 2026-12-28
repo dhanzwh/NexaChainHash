@@ -20,6 +20,8 @@ NXC is in an early architecture phase. Contributions should prioritize correctne
 7. Preserve CPU-only functionality when adding acceleration.
 8. Document platform-specific assumptions and fallback behavior.
 9. Never claim a feature is secure solely because it uses a recognized algorithm.
+10. Keep development and conformance tests headless and command-line driven. Plan for Windows, Linux, macOS, and Android Termux; document prerequisites and do not claim platform support without test evidence.
+11. Use the Unicode version and path collision rules pinned by the format specification. Do not substitute host-locale case conversion or filesystem normalization for format-defined behavior.
 
 ## Changes to the format
 

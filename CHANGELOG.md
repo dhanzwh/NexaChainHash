@@ -2,6 +2,24 @@
 
 All notable project changes are recorded here.
 
+## [Alpha 0.07] - 2026-12-28
+
+### Added
+- Pinned NXC v1.0 Unicode normalization and default full case-folding behavior to Unicode 15.1.0.
+- Defined portable path component restrictions, Windows reserved-name rejection, UTF-8 component limits, and relative-path length limits.
+- Defined deterministic full-case-fold collision keys, parent-directory spelling checks, and file/directory hierarchy conflict rejection.
+- Established a headless command-line testing policy targeting Windows, Linux, macOS, and Android Termux.
+
+### Changed
+- Updated the format specification, README project status, and contribution guidance for Alpha 0.07.
+- Marked A03-04 as specified at candidate level, pending cross-platform conformance testing.
+
+### Not implemented
+- No archive parser, writer, or CLI.
+- No Unicode/path conformance test suite has been executed.
+- No claim of verified interoperability across operating systems.
+
+
 ## [Alpha 0.06] - 2026-12-28
 
 ### Added
