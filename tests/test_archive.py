@@ -404,6 +404,7 @@ def test_extract_parent_swap_after_open_does_not_redirect_file(tmp_path, sample,
 
 
 
+@pytest.mark.skipif(os.name != "posix", reason="POSIX no-follow symlink substitution")
 def test_create_rejects_source_replaced_with_symlink_after_enumeration(tmp_path, monkeypatch):
     import nxc.archive as archive_module
 
@@ -532,3 +533,25 @@ def test_create_does_not_follow_directory_replaced_by_symlink_during_walk(tmp_pa
 
     assert swapped
     assert not archive.exists()
+
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows source junction coverage")
+def test_create_rejects_junction_inside_source_tree(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("outside data", encoding="utf-8")
+    junction = source / "linked"
+    result = subprocess.run(
+        ["cmd.exe", "/c", "mklink", "/J", str(junction), str(outside)],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0 or not os.path.lexists(junction):
+        pytest.skip(f"junction creation unavailable: {result.stderr or result.stdout}")
+
+    with pytest.raises(ArchiveError, match="symlinks are not supported|special files and symlinks"):
+        create_archive(tmp_path / "junction-source.nxc", [source], PASSWORD,
+                       kdf_profile=(65536, 2, 1))
+    assert not (tmp_path / "junction-source.nxc").exists()
