@@ -330,6 +330,14 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
         if 'kek' in locals():
             for i in range(len(kek)): kek[i]=0
 
+
+def _accumulate_data_budget(total_plain, total_payload, record):
+    total_plain += record.plain_length
+    total_payload += record.payload_length
+    if total_plain > MAX_LOCAL_EXTRACT_BYTES or total_payload > MAX_LOCAL_EXTRACT_BYTES:
+        raise ArchiveError("DATA records exceed the local 1 TiB aggregate byte budget")
+    return total_plain, total_payload
+
 def _scan(path, password: str):
     f=open(path,'rb')
     try:
@@ -342,7 +350,7 @@ def _scan(path, password: str):
             for i in range(len(pw)): pw[i]=0
         data_key,manifest_key,footer_key=_keys(bytes(master),h['archive_id'])
         for i in range(len(master)): master[i]=0
-        records=[]; expected=0; manifest_rec=None; footer_rec=None; nonces={1:set(),2:set(),3:set()}
+        records=[]; expected=0; total_data_plain=0; total_data_payload=0; manifest_rec=None; footer_rec=None; nonces={1:set(),2:set(),3:set()}
         while True:
             offset=f.tell(); rh=f.read(RECORD_SIZE)
             if not rh: break
@@ -355,6 +363,7 @@ def _scan(path, password: str):
             if len(nonces[rec.kind]) > MAX_LOCAL_RECORDS: raise ArchiveError('local record-count limit exceeded')
             if rec.kind==1:
                 if manifest_rec or footer_rec: raise ArchiveError('DATA record after metadata')
+                total_data_plain,total_data_payload=_accumulate_data_budget(total_data_plain,total_data_payload,rec)
                 records.append(rec)
             elif rec.kind==2:
                 if manifest_rec or footer_rec: raise ArchiveError('duplicate or misplaced MANIFEST')
