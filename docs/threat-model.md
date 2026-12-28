@@ -1,6 +1,6 @@
 # NXC Threat Model
 
-**Status:** Draft for Alpha 0.01
+**Status:** Draft; candidate format not frozen
 
 ## 1. Assets
 

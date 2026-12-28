@@ -48,7 +48,7 @@ The current GitHub Actions matrix runs on Ubuntu and Windows. The latest run (co
 
 The implementation is experimental. Primitive, record, and complete-archive fixtures have been independently reproduced by the Go reference suite on Ubuntu and Windows. This is conformance evidence, not an independent security review. Parser fuzzing infrastructure exists, but a recorded fuzz campaign and broader decompression/filesystem adversarial review remain outstanding. Native-library behavior and filesystem publication semantics still require platform-specific validation.
 
-Do not use this alpha build to protect sensitive data. No implementation can protect plaintext or keys from a sufficiently privileged attacker controlling the device while unlocked. Argon2id increases the cost of offline guessing but does not make weak passwords safe. Secret-memory cleanup is best-effort, not guaranteed.
+Do not use this experimental build to protect sensitive data. No implementation can protect plaintext or keys from a sufficiently privileged attacker controlling the device while unlocked. Argon2id increases the cost of offline guessing but does not make weak passwords safe. Secret-memory cleanup is best-effort, not guaranteed.
 
 ## Documentation
 
