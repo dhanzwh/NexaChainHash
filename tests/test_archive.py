@@ -431,6 +431,7 @@ def test_create_rejects_source_replaced_with_symlink_after_enumeration(tmp_path,
 
     assert swapped
     assert not archive.exists()
+    assert list(tmp_path.glob(".nxc-*.tmp")) == []
 
 
 
