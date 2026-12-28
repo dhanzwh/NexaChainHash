@@ -47,12 +47,25 @@ Purpose: make untrusted archive metadata fail closed before it can trigger overs
 
 **Verified result:** commit `8462522` passed the Python test suite and independent Go vector checks on Ubuntu and Windows. The macOS job remains queued and is intentionally excluded from the active CI matrix for now; macOS support is not yet verified.
 
-**Next parser/fuzz batch plan:**
-- [ ] Make deeply nested or non-scalar JSON fail with a controlled `FormatError`, not an uncaught runtime exception.
-- [ ] Add a bounded JSON nesting-depth check before canonical re-serialization.
-- [ ] Add a standalone mutation/fuzz harness for header, record, and canonical JSON parsing.
-- [ ] Add deterministic regression tests for nesting limits, escaped surrogate input, and malformed parser inputs.
-- [ ] Run the complete suite and independent Go vectors on Linux and Windows.
+**Verified parser/fuzz result:** commit `b6a9e78` passed Python tests and independent Go vector checks on Ubuntu and Windows.
+- [x] Reject excessive JSON nesting before recursive decoding.
+- [x] Convert malformed Unicode serialization and parser inputs into controlled format errors.
+- [x] Add deterministic regression tests for nesting limits, escaped surrogate input, and invalid input types.
+- [x] Add a standalone Atheris mutation/fuzz target for header, record, and canonical JSON parsing.
+- [x] Run the complete suite and independent Go vectors on Linux and Windows.
+
+**Current negative-conformance batch:**
+- [x] Reject non-contiguous DATA and MANIFEST sequence numbers.
+- [x] Reject duplicate or misplaced metadata record types.
+- [x] Reject authenticated FOOTER values that disagree with scanned records.
+- [ ] Confirm this batch on Linux and Windows CI before marking the matrix complete.
+
+**Next extraction-safety batch plan:**
+- [ ] Document the current path-based extraction race limitation and safe operating assumptions.
+- [ ] Review directory creation and file publication for symlink, junction, and reparse-point handling on Linux and Windows.
+- [ ] Design platform-specific no-follow directory traversal; do not assume Python `dir_fd` support is portable.
+- [ ] Add deterministic tests for pre-existing symlink/junction targets, parent replacement, and destination races where the platform permits.
+- [ ] Keep the current implementation explicitly experimental until the supported race-resistance boundary is demonstrated.
 
 This batch does not claim to solve filesystem race conditions. A separate extraction-safety review will examine symlink/TOCTOU behavior and platform-specific directory-handle support.
 

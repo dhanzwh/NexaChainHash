@@ -42,6 +42,7 @@ The initial design does not claim to defend against:
 - All physical, timing, cache, power, or other side-channel attacks.
 - Weak or reused passwords.
 - Destruction or denial of access to the archive.
+- A concurrent hostile process that can modify the extraction destination tree while extraction is running. The current path-based checks are not a race-free defense against this attacker.
 - Traffic analysis or all inference from archive size and access patterns.
 
 ## 5. Offline password attacks
@@ -74,6 +75,7 @@ KDF resource ceilings must be checked before running Argon2id. Decompression mus
 6. Unknown or unsupported cryptographic suites fail closed.
 7. KDF parameters are bounded before expensive work.
 8. Extraction does not publish partial output as a successful file.
+11. Extraction path checks are not currently guaranteed race-free against a concurrent process that can replace destination directories or insert links.
 9. Secret keys and password material are not written to logs.
 10. The project makes no “unbreakable” or government-proof security claim.
 
