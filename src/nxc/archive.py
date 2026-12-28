@@ -174,7 +174,7 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
     if not entries: raise ArchiveError('no input files')
     pw=bytearray(normalize_password(password))
     master=bytearray(secrets.token_bytes(32)); salt=secrets.token_bytes(16); aid=secrets.token_bytes(16); wrap_nonce=secrets.token_bytes(24)
-    parent_fd=None; tmp_name=None; tmp_path=None; fd=None
+    parent_fd=None; tmp_name=None; tmp_path=None; fd=None; tmp_created=False
     try:
         if os.name == "posix":
             parent_fd=_open_existing_absolute_directory(out.parent)
@@ -189,6 +189,7 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
                 tmp_name=f".nxc-{secrets.token_hex(12)}.tmp"
                 try:
                     fd=os.open(tmp_name, flags, 0o600, dir_fd=parent_fd)
+                    tmp_created=True
                     break
                 except FileExistsError:
                     continue
@@ -262,7 +263,7 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
         if fd is not None:
             try: os.close(fd)
             except OSError: pass
-        if parent_fd is not None and tmp_name is not None:
+        if parent_fd is not None and tmp_name is not None and tmp_created:
             try: os.unlink(tmp_name,dir_fd=parent_fd)
             except OSError: pass
         if tmp_path is not None:
