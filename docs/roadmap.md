@@ -108,9 +108,11 @@ NXC must not be described as production-secure until the complete construction a
 
 **Exit gate:** Password persistence behavior is unambiguous. The archive never contains the password, and each separate access operation requires the user to enter it again. No claim of guaranteed secret-memory erasure is permitted.
 
-## Alpha 0.10: Executable command-line prototype\n\n**Documentation bugfix plan:** correct accidental literal newline escape sequences in the Alpha 0.10 roadmap text and ensure its status distinguishes local passing tests from pending hosted CI and untested Termux.
+## Alpha 0.10: Executable command-line prototype
 
-- [x] Add a Python package with a portable `nxc` command-line entry point and pinned dependencies.\n- [x] Add `.gitignore` rules for Python caches, build artifacts, and local environments.\n- [x] Align the architecture and format specification text with the Alpha 0.09 password policy and Alpha 0.10 implementation scope.
+- [x] Add a Python package with a portable `nxc` command-line entry point and pinned dependencies.
+- [x] Add `.gitignore` rules for Python caches, build artifacts, and local environments.
+- [x] Align the architecture and format specification text with the Alpha 0.09 password policy and Alpha 0.10 implementation scope.
 - [x] Implement archive creation with per-file chunking, stored/Zstandard compression, fresh keys/nonces, and authenticated record writing.
 - [x] Implement bounded archive scanning, password unlock, authenticated manifest/footer validation, and integrity verification.
 - [x] Implement archive listing only after successful authentication.

@@ -2,22 +2,24 @@
 
 All notable project changes are recorded here.
 
-## [Alpha 0.10] - 2026-12-28\n\n### Documentation correction plan (bugfix-only)\n\nBefore the next documentation-only commit, correct the Alpha 0.10 status text: replace accidentally literal `\\n` sequences with real line breaks, rename the stale planned heading, and record the verified local test outcome plus pending hosted CI/Termux status. No implementation files will change.
+## [Alpha 0.10] - 2026-12-28
 
-### Planned: executable command-line prototype
+### Documentation correction (resolved)
 
-The pre-implementation scope was recorded in the preceding planning commit. The implementation is now present in the repository.
+A documentation-only correction plan was recorded before this follow-up commit. The accidental literal newline escape sequences have been replaced with real line breaks, and the status below now distinguishes local tests from pending platform CI.
 
-**Files included in the implementation commit:**
-- `pyproject.toml`: package metadata, supported Python baseline, pinned runtime dependencies, and the `nxc` console entry point.
-- `src/nxc/__init__.py` and `src/nxc/cli.py`: command dispatch, no-echo per-operation password prompts, and user-facing errors.
-- `src/nxc/format.py`: bounded v1 header/record serialization and parsing, key derivation, AEAD operations, manifest/footer validation, and safe archive scanning.
-- `src/nxc/archive.py`: chunked create, list/verify, and safe extraction operations using stored and Zstandard chunks.
-- `tests/`: headless unit, round-trip, wrong-password, tamper, truncation, path-safety, and resource-limit tests.
-- `.github/workflows/ci.yml`: automated command-line test workflow on supported hosted operating systems.
-- `README.md`, `docs/cli.md`, and `docs/roadmap.md`: installation, command reference, prototype limitations, and milestone status.\n\n**Implementation-plan addendum (recorded before the implementation commit):**\n- `docs/format-v1-spec.md`: remove the stale Alpha 0.08 password-change sentence that contradicts Alpha 0.09's explicit deferral of password rotation.\n- `docs/architecture.md`: align the overview with the actual Alpha 0.10 CLI and current compression scope.\n- `.gitignore`: exclude Python bytecode, test caches, build output, and local virtual environments.\n- `pyproject.toml`: require Python 3.13+, the first supported baseline that supplies the pinned Unicode 15.1.0 database in the tested runtime.\n\nThis addendum expands the exact implementation file list to include the documentation consistency fix and runtime baseline discovered during implementation review.
+### Implemented: executable command-line prototype
 
-**Implementation completed:**\n- Added the `nxc` Python console program with `create`, `list`, `verify`, and `extract` commands.\n- Added Argon2id, HKDF-SHA-512, XChaCha20-Poly1305, and bounded Zstandard/stored chunk processing.\n- Added authenticated manifest/footer scanning, per-operation no-echo password prompts, path validation, and temporary-file extraction without implicit overwrite.\n- Added automated tests, platform CI configuration, CLI documentation, and Python cache exclusions.\n\n**Implementation constraints:**
+The pre-implementation scope and exact file list were recorded in the preceding planning commits.
+
+**Implementation completed:**
+- Added the `nxc` Python console program with `create`, `list`, `verify`, and `extract` commands.
+- Added Argon2id, HKDF-SHA-512, XChaCha20-Poly1305, and bounded Zstandard/stored chunk processing.
+- Added authenticated manifest/footer scanning, per-operation no-echo password prompts, path validation, and temporary-file extraction without implicit overwrite.
+- Added source-change detection during file creation, bounded record/KDF/extraction limits, and best-effort cleanup of mutable secret buffers.
+- Added automated tests, platform CI configuration, CLI documentation, architecture/specification consistency updates, and Python cache exclusions.
+
+**Implementation constraints:**
 - Use established dependencies for Argon2id, XChaCha20-Poly1305, and Zstandard. Do not implement cryptographic primitives.
 - Require password entry separately for every archive-access operation. Do not accept password command-line arguments or persist credentials.
 - Authenticate records before decompression and validate the manifest/footer before extraction.
@@ -25,11 +27,12 @@ The pre-implementation scope was recorded in the preceding planning commit. The 
 - Keep the CLI headless and avoid GUI dependencies. Report actual test results by platform.
 - Preserve the v1 candidate layout where implementable. Any specification gap or incompatibility discovered during coding must be documented rather than silently guessed.
 
-**Alpha 0.10 exit gate:**
-- A working CLI can create, inspect/verify, and extract test archives.
-- Round-trip and adversarial tests pass in the available environment.
-- CI is configured, with platform results reported honestly.
-- The implementation remains experimental until independent vector reproduction, format review, and broader platform testing are complete.
+**Alpha 0.10 test outcome:**
+- Local Linux environment: **10 tests passed**.
+- CLI smoke test using the normal 256 MiB / 3-pass / 4-lane profile: create, list, verify, extract, and byte-for-byte output comparison passed.
+- Editable package installation and `nxc --help` checks passed.
+- GitHub Actions matrix is configured for Ubuntu, macOS, and Windows. Hosted CI results are pending; Android Termux has not been tested in this environment.
+- The implementation remains experimental pending independent vector reproduction, format review, and broader platform testing.
 
 **Scope adjustment:** Independent cryptographic test-vector reproduction and the complete byte-exact MANIFEST/FOOTER fixture are deferred to Alpha 0.11 so the first executable prototype can be developed and tested as a coherent milestone.
 
