@@ -2,6 +2,37 @@
 
 All notable project changes are recorded here.
 
+## [Alpha 0.10] - 2026-12-28
+
+### Planned: executable command-line prototype
+
+This entry records the intended scope before implementation. It is a plan, not a claim that the program already exists.
+
+**Files planned for the implementation commit:**
+- `pyproject.toml`: package metadata, supported Python baseline, pinned runtime dependencies, and the `nxc` console entry point.
+- `src/nxc/__init__.py` and `src/nxc/cli.py`: command dispatch, no-echo per-operation password prompts, and user-facing errors.
+- `src/nxc/format.py`: bounded v1 header/record serialization and parsing, key derivation, AEAD operations, manifest/footer validation, and safe archive scanning.
+- `src/nxc/archive.py`: chunked create, list/verify, and safe extraction operations using stored and Zstandard chunks.
+- `tests/`: headless unit, round-trip, wrong-password, tamper, truncation, path-safety, and resource-limit tests.
+- `.github/workflows/ci.yml`: automated command-line test workflow on supported hosted operating systems.
+- `README.md`, `docs/cli.md`, and `docs/roadmap.md`: installation, command reference, prototype limitations, and milestone status.
+
+**Implementation constraints:**
+- Use established dependencies for Argon2id, XChaCha20-Poly1305, and Zstandard. Do not implement cryptographic primitives.
+- Require password entry separately for every archive-access operation. Do not accept password command-line arguments or persist credentials.
+- Authenticate records before decompression and validate the manifest/footer before extraction.
+- Use bounded chunk processing, temporary output files, and path traversal/collision defenses.
+- Keep the CLI headless and avoid GUI dependencies. Report actual test results by platform.
+- Preserve the v1 candidate layout where implementable. Any specification gap or incompatibility discovered during coding must be documented rather than silently guessed.
+
+**Alpha 0.10 exit gate:**
+- A working CLI can create, inspect/verify, and extract test archives.
+- Round-trip and adversarial tests pass in the available environment.
+- CI is configured, with platform results reported honestly.
+- The implementation remains experimental until independent vector reproduction, format review, and broader platform testing are complete.
+
+**Scope adjustment:** Independent cryptographic test-vector reproduction and the complete byte-exact MANIFEST/FOOTER fixture are deferred to Alpha 0.11 so the first executable prototype can be developed and tested as a coherent milestone.
+
 ## [Alpha 0.08] - 2026-12-28
 
 ### Added
@@ -20,7 +51,6 @@ All notable project changes are recorded here.
 - No regenerated current DATA-record fixture or independent reproduction.
 - No crash-injection or filesystem atomicity/durability tests on Windows, Linux, macOS, or Android Termux.
 - No production security or cross-platform compatibility claim.
-
 
 ## [Alpha 0.09] - 2026-12-28
 
@@ -41,7 +71,7 @@ All notable project changes are recorded here.
 - No independent test-vector reproduction or complete MANIFEST/FOOTER fixture yet.
 - No verified cross-platform secret-memory erasure guarantee.
 
-## Next planned upgrade: Alpha 0.10
+## Next planned upgrade: Alpha 0.11
 
 **Planned feature: Independent test-vector reproduction and complete archive fixture**
 
@@ -50,8 +80,7 @@ All notable project changes are recorded here.
 - Add negative vectors for malformed canonical JSON, tampering, truncation, record-order errors, and footer inconsistencies.
 - Document reproducible fixture-generation commands and exact dependency versions.
 
-This is a plan only. Alpha 0.10 is not implemented or released by this entry.
-
+This is a plan only. Alpha 0.11 is not implemented or released by this entry.
 
 ## [Alpha 0.07] - 2026-12-28
 
@@ -70,7 +99,6 @@ This is a plan only. Alpha 0.10 is not implemented or released by this entry.
 - No Unicode/path conformance test suite has been executed.
 - No claim of verified interoperability across operating systems.
 
-
 ## [Alpha 0.06] - 2026-12-28
 
 ### Added
@@ -88,7 +116,6 @@ This is a plan only. Alpha 0.10 is not implemented or released by this entry.
 - No cryptographic implementation or independent cryptographic audit.
 - No compression implementation or conformance test suite.
 - No frozen interoperable binary format or production security claim.
-
 
 ## [Alpha 0.02] - 2026-12-28
 
@@ -123,7 +150,6 @@ This is a plan only. Alpha 0.10 is not implemented or released by this entry.
 - No compression implementation.
 - No GPU backend.
 - No stable binary compatibility or production security claim.
-
 
 ## Alpha 0.02 review update - 2026-12-28
 

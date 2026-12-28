@@ -83,7 +83,6 @@ No custom cryptographic primitive is permitted.
 
 NXC must not be described as production-secure until the complete construction and implementation have passed independent review and the project has a documented security response process.
 
-
 ## Alpha 0.08: Password rotation proposal (superseded in Alpha 0.09)
 
 - [x] Define password rotation as master-key rewrapping, not content re-encryption.
@@ -109,9 +108,21 @@ NXC must not be described as production-secure until the complete construction a
 
 **Exit gate:** Password persistence behavior is unambiguous. The archive never contains the password, and each separate access operation requires the user to enter it again. No claim of guaranteed secret-memory erasure is permitted.
 
-## Next planned upgrade: Alpha 0.10
+## Alpha 0.10: Executable command-line prototype
 
-**Feature: Independent test-vector reproduction and complete archive fixture**
+- [ ] Add a Python package with a portable `nxc` command-line entry point and pinned dependencies.
+- [ ] Implement archive creation with per-file chunking, stored/Zstandard compression, fresh keys/nonces, and authenticated record writing.
+- [ ] Implement bounded archive scanning, password unlock, authenticated manifest/footer validation, and integrity verification.
+- [ ] Implement archive listing only after successful authentication.
+- [ ] Implement safe extraction with traversal/collision checks, temporary files, and no implicit overwrite.
+- [ ] Require no-echo password entry for each operation; never accept password command-line arguments or persist secrets.
+- [ ] Add headless tests for round-trip behavior, wrong passwords, tampering, truncation, malformed metadata, and unsafe paths.
+- [ ] Add CI for supported hosted operating systems and report actual results without claiming untested platforms.
+- [ ] Document installation, commands, dependencies, known specification gaps, and experimental status.
+
+**Exit gate:** The CLI creates, inspects/verifies, and extracts test archives; available-environment tests pass; CI is configured. The implementation remains experimental pending independent vector reproduction and platform validation.
+
+## Alpha 0.11: Independent test-vector reproduction and complete archive fixture
 
 - [ ] Independently reproduce Argon2id, HKDF-SHA-512, XChaCha20-Poly1305, header-wrapping, and DATA-record fixtures using independent implementations.
 - [ ] Add a complete canonical MANIFEST and FOOTER archive fixture with exact offsets, sequences, and record counts.
