@@ -62,12 +62,12 @@ Purpose: make untrusted archive metadata fail closed before it can trigger overs
 
 **Next extraction-safety batch (planned):**
 - [x] Document the current path-based extraction race limitation and safe operating assumptions.
-- [ ] Review directory creation and file publication for symlink, junction, and reparse-point handling on Linux and Windows.
+- [x] Add and pass Linux/Windows regression tests for pre-existing symlink destination roots, dangling symlink roots, and symlinked extraction parents.
 - [ ] Design platform-specific no-follow directory traversal; do not assume Python `dir_fd` support is portable.
-- [ ] Add deterministic tests for pre-existing symlink/junction targets, parent replacement, and destination races where the platform permits.
+- [ ] Add deterministic tests for junction/reparse-point targets, parent replacement, and destination races where the platform permits.
 - [ ] Keep the current implementation explicitly experimental until the supported race-resistance boundary is demonstrated.
 
-This batch does not claim to solve filesystem race conditions. A separate extraction-safety review will examine symlink/TOCTOU behavior and platform-specific directory-handle support.
+**Verified result:** commit `b198485` passed the extraction symlink regression tests on Ubuntu and Windows CI (run `52317525488`). The tests cover symlink roots, dangling symlink roots, and a symlinked parent. This confirms rejection of those pre-existing link cases only. It does not solve filesystem race conditions or establish junction/reparse-point safety. A separate extraction-safety review will examine TOCTOU behavior and platform-specific directory-handle support.
 
 - Audit all untrusted lengths, counts, integer conversions, and offset arithmetic.
 - Enforce the format's record-count limit and conservative local resource ceilings before expensive work or allocation.
