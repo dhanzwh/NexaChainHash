@@ -1,6 +1,75 @@
 # Development Roadmap
 
-## Alpha 0.01: Repository and design foundation
+This roadmap tracks engineering work by task and workstream. The historical Alpha headings below describe past repository milestones only. No new Alpha version labels will be created.
+
+## Active work queue
+
+### Workstream 1: Independent conformance vectors
+
+**Status: Planned**
+
+Purpose: verify the cryptographic and serialization fixtures using a second implementation, then publish a complete deterministic archive fixture.
+
+Planned changes:
+- Add a small independent reference harness using a separately implemented cryptographic stack for Argon2id and XChaCha20-Poly1305. Pin its toolchain and dependency versions.
+- Reproduce the existing Argon2id, HKDF-SHA-512, XChaCha20-Poly1305, wrapped-header, and DATA-record expected values. Record which implementation produced each result.
+- Add a complete deterministic archive fixture containing the fixed header, one DATA record, canonical MANIFEST, and canonical FOOTER, including exact offsets, sequences, record counts, and authentication tags.
+- Add a fixture-generation command that is deterministic and explicitly test-only. Never use fixture keys or nonces in real archives.
+- Add tests that compare the implementation against the independent results and parse/verify the complete fixture.
+- Add negative cases for tampering, truncation, non-canonical JSON, record ordering, and footer inconsistencies.
+- Update `docs/test-vectors-v1.md` with reproducible commands, toolchain versions, independent results, and fixture hashes.
+
+Files planned for the first implementation batch:
+- `tests/test_vectors.py`: known-answer and complete-archive conformance tests.
+- `tests/fixtures/nxc-v1-complete.bin`: deterministic complete archive fixture.
+- `scripts/generate_test_fixture.py`: deterministic fixture generator, clearly separated from production code.
+- `docs/test-vectors-v1.md`: exact generation procedure, independent implementation details, fixture structure, and verification status.
+- `docs/roadmap.md`: update task status only after implementation and tests are verified.
+
+Exit criteria:
+- The second implementation reproduces every existing primitive and record fixture byte-for-byte.
+- The complete archive fixture is reproducible and accepted by the reader.
+- Negative conformance cases fail closed.
+- No result is described as independently reproduced unless the second implementation actually ran and matched.
+
+### Workstream 2: Parser and archive safety hardening
+
+**Status: Planned, follows Workstream 1**
+
+- Audit all untrusted lengths, counts, integer conversions, and offset arithmetic.
+- Enforce the format's record-count limit and conservative local resource ceilings before expensive work or allocation.
+- Add parser mutation tests and fuzz targets for header, record, manifest, footer, and compressed payload parsing.
+- Review path validation, extraction publication, symlink/TOCTOU behavior, and cross-platform filesystem semantics.
+- Ensure archive creation detects source changes and does not follow links or special files.
+- Document each accepted limitation and test it on actual target platforms.
+
+Files expected to change: `src/nxc/format.py`, `src/nxc/archive.py`, `src/nxc/zstd_codec.py`, `tests/`, `docs/cli.md`, and `docs/threat-model.md`. The exact list will be recorded before that implementation batch.
+
+### Workstream 3: Cross-platform and performance validation
+
+**Status: Planned, follows safety hardening**
+
+- Review hosted CI results for Linux, Windows, and macOS and fix platform-specific failures.
+- Run the headless CLI in Android Termux on a real supported device.
+- Measure creation, verification, extraction, peak memory, and KDF latency on representative desktop and Android hardware.
+- Establish CPU-only baseline before considering SIMD or optional compression acceleration.
+- Do not add a GPU cryptography path. GPU is not required for password hashing or encryption.
+
+### Workstream 4: Security review and format stabilization
+
+**Status: Planned, after conformance and platform work**
+
+- Complete parser fuzzing and implementation security review.
+- Obtain independent review of the cryptographic construction and implementation.
+- Resolve critical and high-severity findings.
+- Freeze a versioned interoperability specification only after byte-exact fixtures and platform conformance are demonstrated.
+- Keep the project experimental until the release gate is satisfied.
+
+## Historical milestones
+
+The following headings are retained as historical records. They are not a schedule for creating further Alpha version names.
+
+### Alpha 0.01: Repository and design foundation
 
 - [x] Initialize project documentation.
 - [x] Record initial cryptographic architecture.
@@ -8,7 +77,7 @@
 - [x] Draft logical archive structure.
 - [x] Supersede the initial structural draft with a byte-level candidate specification.
 
-## Alpha 0.02: Specification hardening
+### Alpha 0.02: Specification hardening
 
 - [x] Publish candidate fixed-header layout, field widths, and byte order.
 - [x] Define candidate master-key wrapping AAD byte-for-byte.
@@ -18,85 +87,66 @@
 - [x] Define initial KDF profile and reader resource ceilings.
 - [x] Define path normalization and extraction safety requirements.
 - [ ] Independently review every byte offset, AAD input, and length calculation.
-- [ ] Finalize JSON integer constraints, Unicode version, and platform path-collision rules.
-- [ ] Finalize Zstandard framing/window limits and remove or fully specify LZMA2.
+- [x] Finalize candidate JSON integer constraints, Unicode version, and platform path-collision rules.
+- [x] Finalize candidate Zstandard framing/window limits; LZMA2 remains deferred.
 - [ ] Decide metadata/index scalability for large archives and constrained devices.
 - [ ] Define crash durability and atomic replacement behavior per supported platform.
-- [ ] Publish positive and negative byte-level test vectors.
+- [ ] Independently reproduce positive and negative byte-level test vectors.
 - [ ] Review the complete candidate against the threat model and resolve findings.
 
-**Exit gate:** Alpha 0.02 is not complete until the review blockers are resolved and test vectors allow independent implementations to agree byte-for-byte. The current specification is a candidate, not a frozen format.
+**Historical exit status:** Candidate specification work is substantially documented but not frozen. Independent conformance and security review remain open.
 
-## Alpha 0.03: Cryptographic prototype
+### Alpha 0.03: Cryptographic prototype
 
-- [ ] Select maintained, audited library bindings for Argon2id, HKDF-SHA-512, and XChaCha20-Poly1305.
-- [ ] Implement password-to-KEK derivation.
-- [ ] Implement master-key generation and wrapping.
-- [ ] Implement domain-separated key derivation.
-- [ ] Add known-answer tests and negative tests.
-- [ ] Add secret-handling and error-path review.
+- [x] Select maintained library bindings for Argon2id, HKDF-SHA-512, and XChaCha20-Poly1305.
+- [x] Implement password-to-KEK derivation.
+- [x] Implement master-key generation and wrapping.
+- [x] Implement domain-separated key derivation.
+- [ ] Complete independently reproduced known-answer tests.
+- [ ] Complete secret-handling and error-path review.
 
 No custom cryptographic primitive is permitted.
 
-## Alpha 0.04: Container core
+### Alpha 0.04: Container core
 
-- [ ] Implement bounded header parser.
-- [ ] Implement encrypted record writer and reader.
-- [ ] Implement encrypted manifest and authenticated footer.
-- [ ] Implement corruption and truncation detection.
+- [x] Implement bounded header parser.
+- [x] Implement encrypted record writer and reader.
+- [x] Implement encrypted manifest and authenticated footer.
+- [x] Implement corruption and truncation detection.
 - [ ] Add parser fuzzing and mutation tests.
 
-## Alpha 0.05: Compression integration
+### Alpha 0.05: Compression integration
 
-- [ ] Integrate Zstandard.
-- [ ] Integrate optional LZMA2 only if its v1 framing profile is approved.
-- [ ] Add chunk pipeline and bounded buffers.
-- [ ] Enforce decompression resource limits.
-- [ ] Verify authenticate-before-decompress behavior.
+- [x] Integrate Zstandard.
+- [ ] Integrate LZMA2 only if its v1 framing profile is approved.
+- [x] Add chunked processing.
+- [x] Enforce initial decompression resource limits.
+- [x] Verify authenticate-before-decompress behavior in the implementation.
 
-## Alpha 0.06: Archive operations
+### Alpha 0.06: Archive operations
 
-- [ ] Create archives.
-- [ ] List files only after successful unlock.
-- [ ] Extract individual files and directories.
-- [ ] Support safe temporary-file publication.
-- [ ] Implement password rewrapping with crash-safe updates.
+- [x] Create archives.
+- [x] List files only after successful metadata authentication.
+- [x] Extract files and directories.
+- [x] Support temporary-file publication and refuse implicit overwrite.
+- [ ] Password rewrapping is outside the current v1 scope.
 
-## Alpha 0.07: Platform and performance work
+### Alpha 0.07: Platform and performance work
 
-- [ ] Establish CPU-only baseline.
-- [ ] Add SIMD and multithreaded paths where beneficial.
+- [x] Establish a CPU-only implementation path.
+- [ ] Add SIMD and multithreaded paths only where beneficial and safe.
 - [ ] Benchmark representative desktop and Android devices.
-- [ ] Evaluate optional GPU compression backends.
+- [ ] Evaluate optional GPU compression backends after CPU baselines.
 - [ ] Verify cross-platform interoperability.
 
-## Beta: Security and compatibility
+### Alpha 0.08: Password rotation proposal (superseded)
 
-- [ ] Complete format test vectors.
-- [ ] Fuzz parsers and archive operations.
-- [ ] Conduct independent cryptographic review.
-- [ ] Conduct implementation security review.
-- [ ] Resolve all critical and high-severity findings.
-- [ ] Freeze a versioned interoperability specification.
+- [x] Drafted password rotation as master-key rewrapping.
+- [x] Drafted crash-safe replacement behavior.
 
-## Release gate
+**Disposition:** Superseded. Password rotation is not required for NXC v1. Alpha 0.09 restored record AAD to bind the complete 68-byte fixed-header prefix and defined per-operation password entry instead.
 
-NXC must not be described as production-secure until the complete construction and implementation have passed independent review and the project has a documented security response process.
-
-## Alpha 0.08: Password rotation proposal (superseded in Alpha 0.09)
-
-- [x] Define password rotation as master-key rewrapping, not content re-encryption.
-- [x] Correct record AAD to exclude mutable password-envelope fields while binding immutable header identity and archive ID.
-- [x] Specify a same-directory temporary archive and byte-for-byte preservation of the encrypted record stream.
-- [x] Define full source/destination validation, file synchronization, atomic replacement, and directory durability reporting.
-- [x] Define interruption recovery and safe handling of abandoned temporary files.
-- [x] Define source locking, source-change detection, and filesystem metadata preservation requirements.
-- [x] Define fail-safe behavior and explicit alternate-output fallback when atomic replacement is unavailable.
-- [x] Add headless CLI test requirements for interruption and recovery across Windows, Linux, macOS, and Android Termux.
-
-**Disposition:** Superseded. Password rotation is not required for NXC v1. Alpha 0.09 restores record AAD to bind the complete 68-byte fixed-header prefix and defines per-operation password entry instead.
-
-## Alpha 0.09: Per-operation password authentication
+### Alpha 0.09: Per-operation password authentication
 
 - [x] Require explicit password entry for every separate archive-access operation, including inspection/listing and extraction.
 - [x] Clarify that the password may be re-entered and is not cryptographically single-use.
@@ -104,31 +154,19 @@ NXC must not be described as production-secure until the complete construction a
 - [x] Define short-lived secret handling and best-effort cleanup without claiming guaranteed RAM erasure.
 - [x] Remove password rotation from the NXC v1 feature requirements.
 - [x] Restore record AAD to the complete fixed-header prefix (bytes 0–67) plus the complete record header.
-- [x] Restore the existing DATA-record fixture as the current candidate AAD construction, pending independent reproduction.
 
-**Exit gate:** Password persistence behavior is unambiguous. The archive never contains the password, and each separate access operation requires the user to enter it again. No claim of guaranteed secret-memory erasure is permitted.
-
-## Alpha 0.10: Executable command-line prototype
+### Alpha 0.10: Executable command-line prototype
 
 - [x] Add a Python package with a portable `nxc` command-line entry point and pinned dependencies.
-- [x] Add `.gitignore` rules for Python caches, build artifacts, and local environments.
-- [x] Align the architecture and format specification text with the Alpha 0.09 password policy and Alpha 0.10 implementation scope.
 - [x] Implement archive creation with per-file chunking, stored/Zstandard compression, fresh keys/nonces, and authenticated record writing.
 - [x] Implement bounded archive scanning, password unlock, authenticated manifest/footer validation, and integrity verification.
 - [x] Implement archive listing only after successful authentication.
 - [x] Implement safe extraction with traversal/collision checks, temporary files, and no implicit overwrite.
 - [x] Require no-echo password entry for each operation; never accept password command-line arguments or persist secrets.
-- [x] Add headless tests for round-trip behavior, wrong passwords, tampering, truncation, malformed metadata, and unsafe paths.
-- [x] Add CI for Ubuntu, macOS, and Windows; hosted results remain pending.
-- [x] Document installation, commands, dependencies, known specification gaps, and experimental status.
+- [x] Add initial headless tests and CI configuration.
 
-**Exit gate:** Met for the available Linux environment: 10 tests passed, and a normal-profile CLI smoke round trip passed. Ubuntu/macOS/Windows CI is configured but not yet reported. Android Termux remains untested. The implementation remains experimental pending independent vector reproduction and platform validation.
+**Historical test status:** 10 tests passed in the available Linux environment. Hosted CI and Android Termux results remain unverified. The implementation remains experimental pending independent vector reproduction, parser hardening, and platform validation.
 
-## Alpha 0.11: Independent test-vector reproduction and complete archive fixture
+## Release gate
 
-- [ ] Independently reproduce Argon2id, HKDF-SHA-512, XChaCha20-Poly1305, header-wrapping, and DATA-record fixtures using independent implementations.
-- [ ] Add a complete canonical MANIFEST and FOOTER archive fixture with exact offsets, sequences, and record counts.
-- [ ] Add negative vectors for malformed canonical JSON, tampering, truncation, record-order errors, and footer inconsistencies.
-- [ ] Document reproducible fixture-generation commands and exact dependency versions.
-
-**Exit gate:** Current fixtures are independently reproduced and a complete archive fixture is byte-exact before the format candidate advances toward implementation freeze.
+NXC must not be described as production-secure until the complete construction and implementation have passed independent review, parser testing, cross-platform validation, and the project has a documented security response process.
