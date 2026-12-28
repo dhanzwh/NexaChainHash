@@ -34,6 +34,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.23.0'
+          cache-dependency-path: reference/go/go.mod
       - name: Resolve pinned Go reference dependencies
         working-directory: reference/go
         run: go mod tidy
