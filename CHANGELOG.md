@@ -14,7 +14,9 @@
 ### Tests and CI
 - Added source/output parent-swap, source replacement, source mutation, metadata-change, junction, resource-limit, special-mode, Zstandard, and per-file extraction regression tests.
 - Added Atheris smoke fuzzing for framing/manifest validation and bounded Zstandard decoding. Ubuntu CI runs each target for 10 seconds and retains generated corpora as 30-day artifacts.
-- Current full test evidence: Ubuntu 82 passed / 4 skipped; Windows 76 passed / 10 skipped (run [52331753669](https://github.com/dhanzwh/NexaChainHash/actions/runs/52331753669)). The Ubuntu fuzz-smoke job completed about 162,000 parser/manifest iterations and 2.2 million Zstandard iterations without a reported crash; its generated corpus is retained as a 30-day artifact.
+- Updated the Go reference implementation to Go 1.26.0 and `golang.org/x/crypto` 0.62.0; pinned `golang.org/x/sys` and `x/crypto` checksums in `go.sum`.
+- Updated GitHub Actions to v7 and enabled weekly Dependabot proposals for Python, Go modules, and workflow actions.
+- Current full test evidence: Ubuntu 82 passed / 4 skipped; Windows 76 passed / 10 skipped (run [52334823622](https://github.com/dhanzwh/NexaChainHash/actions/runs/52334823622)). The independent Go reference tests and `go mod tidy` checksum-drift check passed on both platforms. The Ubuntu fuzz-smoke job completed about 150,000 parser/manifest iterations and 2 million Zstandard iterations without a reported crash; its generated corpus is retained as a 30-day artifact.
 - macOS and Android Termux are not currently verified by CI or a device run.
 
 Historical milestone notes are retained here for traceability. The active task tracker is [the roadmap](docs/roadmap.md); no new Alpha milestone labels are being created.
