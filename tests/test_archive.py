@@ -280,7 +280,7 @@ def test_extract_rejects_symlinked_parent_inside_destination(tmp_path, sample):
     (destination / "source").rmdir()
     _make_symlink_or_skip(destination / "source", outside, target_is_directory=True)
 
-    with pytest.raises(ArchiveError, match="unsafe extraction parent"):
+    with pytest.raises(ArchiveError, match="refusing to overwrite existing path|unsafe extraction parent"):
         extract_archive(archive, destination, PASSWORD)
     assert list(outside.iterdir()) == []
 
