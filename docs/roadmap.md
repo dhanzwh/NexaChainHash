@@ -6,20 +6,26 @@
 - [x] Record initial cryptographic architecture.
 - [x] Record threat model and security invariants.
 - [x] Draft logical archive structure.
-- [ ] Review and resolve format-level open questions.
-- [ ] Define normative binary encoding and test vectors.
+- [x] Supersede the initial structural draft with a byte-level candidate specification.
 
 ## Alpha 0.02: Specification hardening
 
-- [ ] Define exact header bytes, field widths, byte order, and canonical encodings.
-- [ ] Define master-key wrapping AAD byte-for-byte.
-- [ ] Define encrypted record framing and bounded parsing rules.
-- [ ] Define manifest and index encoding.
-- [ ] Define footer authentication and crash-recovery behavior.
-- [ ] Define nonce generation, record-count limits, and key-usage limits.
-- [ ] Define KDF profiles and reader resource ceilings.
-- [ ] Define path normalization and extraction safety rules.
-- [ ] Review the design against the threat model.
+- [x] Publish candidate fixed-header layout, field widths, and byte order.
+- [x] Define candidate master-key wrapping AAD byte-for-byte.
+- [x] Define record framing, record types, sequence rules, and parser limits.
+- [x] Define candidate canonical manifest and footer schemas.
+- [x] Define nonce generation and per-key record-count limit.
+- [x] Define initial KDF profile and reader resource ceilings.
+- [x] Define path normalization and extraction safety requirements.
+- [ ] Independently review every byte offset, AAD input, and length calculation.
+- [ ] Finalize JSON integer constraints, Unicode version, and platform path-collision rules.
+- [ ] Finalize Zstandard framing/window limits and remove or fully specify LZMA2.
+- [ ] Decide metadata/index scalability for large archives and constrained devices.
+- [ ] Define crash durability and atomic replacement behavior per supported platform.
+- [ ] Publish positive and negative byte-level test vectors.
+- [ ] Review the complete candidate against the threat model and resolve findings.
+
+**Exit gate:** Alpha 0.02 is not complete until the review blockers are resolved and test vectors allow independent implementations to agree byte-for-byte. The current specification is a candidate, not a frozen format.
 
 ## Alpha 0.03: Cryptographic prototype
 
@@ -43,7 +49,7 @@ No custom cryptographic primitive is permitted.
 ## Alpha 0.05: Compression integration
 
 - [ ] Integrate Zstandard.
-- [ ] Integrate optional LZMA2.
+- [ ] Integrate optional LZMA2 only if its v1 framing profile is approved.
 - [ ] Add chunk pipeline and bounded buffers.
 - [ ] Enforce decompression resource limits.
 - [ ] Verify authenticate-before-decompress behavior.
