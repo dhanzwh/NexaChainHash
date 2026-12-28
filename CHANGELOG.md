@@ -93,14 +93,13 @@ The pre-implementation scope and exact file list were recorded in the preceding 
 
 ## Next planned work
 
-**Independent test-vector reproduction and complete archive fixture**
+- Complete or explicitly fail closed on Windows handle-relative source and extraction traversal; static reparse-point checks are not race-free.
+- Review directory synchronization, crash recovery, metadata restoration, and temporary-file cleanup across supported filesystems.
+- Expand fuzzing beyond short CI smoke runs, triage findings, and preserve minimized regression cases.
+- Validate the CLI on Android Termux and restore macOS CI only when a reliable runner is available.
+- Obtain independent security review before freezing the candidate format or making production-security claims.
 
-- Independently reproduce Argon2id, HKDF-SHA-512, XChaCha20-Poly1305, header-wrapping, and DATA-record fixtures using independent implementations.
-- Add a complete canonical MANIFEST and FOOTER archive fixture with exact offsets, sequences, and record counts.
-- Add negative vectors for malformed canonical JSON, tampering, truncation, record-order errors, and footer inconsistencies.
-- Document reproducible fixture-generation commands and exact dependency versions.
-
-This work remains planned. The archive format is still an experimental candidate and is not frozen.
+The archive format remains experimental and is not frozen.
 
 ## [Alpha 0.07] - 2026-12-28
 

@@ -43,7 +43,7 @@ POSIX extraction and archive output publication now use directory descriptors wi
 
 Goal: define and implement a defensible cross-platform extraction boundary without claiming guarantees the platform APIs cannot provide.
 
-- [ ] Inspect the current extraction algorithm and define explicit security invariants for every directory creation and file publication step.
+- [x] Inspect the extraction algorithm and document explicit per-platform invariants for directory creation and file publication.
 - [x] Implement POSIX directory-handle traversal for extraction, source enumeration, and archive-output parent publication using no-follow operations.
 - [x] Add static Windows reparse-point detection using `lstat` file attributes, including junctions, to source-tree, output-parent, destination-root/ancestor, and extraction-parent checks.
 - [ ] Investigate Windows handle-based traversal and reparse-point/junction detection. Static checks remain vulnerable to concurrent path replacement; do not assume Python `dir_fd` behavior is portable to Windows.
@@ -53,7 +53,7 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 - [x] Use same-directory temporary files and no-overwrite hard-link publication for POSIX archive output and extraction; tests reject symlinked output parents/leaves and detect a parent swap during archive creation (run `52328705119`).
 - [x] Clarify and test the per-file atomicity boundary: a file with a failed DATA authentication is not published, but previously completed files are not rolled back (run `52328269386`).
 - [ ] Review directory fsync durability, metadata restoration, crash behavior, and cleanup after failures.
-- [ ] Update threat model and CLI limitations to match demonstrated guarantees only.
+- [x] Update the threat model and CLI limitations to match demonstrated guarantees only.
 
 **Exit criteria:** no-follow behavior and failure modes are documented per platform; tests demonstrate the claimed boundary; unresolved races remain explicitly out of scope.
 
@@ -62,11 +62,12 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 
 - [x] Enforce writer-side aggregate byte, entry-count, and DATA-record-count ceilings to match local reader limits.
 - [ ] Audit all untrusted lengths, counts, integer conversions, offsets, and arithmetic for overflow and resource-exhaustion paths.
-- [ ] Review Zstandard frame/window constraints and decompression output limits against malicious inputs.
-- [ ] Add negative tests for malformed compressed frames, decompression bombs, and resource-limit boundaries.
+- [x] Review Zstandard frame/window constraints and decompression output limits; enforce the 16 MiB output/window profile.
+- [x] Add negative tests for malformed/truncated/trailing Zstandard frames, declared-size mismatch, oversized windows, and output-size limits.
+- [ ] Add explicit decompression-bomb CPU/memory tests under a sustained adversarial harness.
 - [x] Add fuzz targets for canonical manifest validation and bounded Zstandard decompression.
 - [ ] Expand fuzz targets to full record scanning and authenticated footer validation.
-- [x] Run a fixed-budget Atheris smoke campaign in Ubuntu CI (10 seconds per target); run `52328824886` completed about 130,000 parser/manifest iterations and 1.36 million Zstandard iterations without a reported crash, and retained the generated corpus as a 30-day workflow artifact.
+- [x] Run a fixed-budget Atheris smoke campaign in Ubuntu CI (10 seconds per target); run `52331753669` completed about 162,000 parser/manifest iterations and 2.2 million Zstandard iterations without a reported crash, and retained the generated corpus as a 30-day workflow artifact.
 - [ ] Run a sustained fuzz campaign (hours or longer) with triaged findings and long-term regression-corpus preservation.
 - [x] Open enumerated regular-file sources with POSIX `O_NOFOLLOW`, verify the opened file identity (device, inode, size, mode, modification time, and change time) against the enumeration snapshot, and reject replacement or mutation detected during reads. Regression tests cover symlink substitution, regular-file replacement, and in-place modification.
 - [x] Replace path-based source enumeration with POSIX directory-handle traversal using no-follow opens and identity checks when descending into child directories. Regression coverage includes a controlled directory-to-symlink swap.
