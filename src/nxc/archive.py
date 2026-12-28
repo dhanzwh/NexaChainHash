@@ -254,14 +254,14 @@ def extract_archive(path,destination,password: str):
     f,h,m,records,data_key=_scan(path,password)
     root=Path(destination).expanduser().absolute()
     try:
-        if root.exists() and (root.is_symlink() or not root.is_dir()): raise ArchiveError('extraction destination must be a real directory')
+        if root.is_symlink() or (root.exists() and not root.is_dir()): raise ArchiveError('extraction destination must be a real directory')
         root.mkdir(parents=True,exist_ok=True)
         for item in m['files']:
             target=root.joinpath(*item['path'].split('/'))
             if target.exists() or target.is_symlink(): raise ArchiveError(f'refusing to overwrite existing path: {item["path"]}')
             parent=target.parent
             while parent!=root and root in parent.parents:
-                if parent.exists() and (parent.is_symlink() or not parent.is_dir()): raise ArchiveError('unsafe extraction parent')
+                if parent.is_symlink() or (parent.exists() and not parent.is_dir()): raise ArchiveError('unsafe extraction parent')
                 parent=parent.parent
         for item in m['files']:
             target=root.joinpath(*item['path'].split('/'))

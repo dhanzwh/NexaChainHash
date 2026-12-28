@@ -245,3 +245,54 @@ def test_scan_rejects_authenticated_but_inconsistent_footer(tmp_path, field, bad
     damaged.write_bytes(raw)
     with pytest.raises(ArchiveError, match="FOOTER fields do not match scanned archive"):
         inspect_archive(damaged, PASSWORD)
+
+
+
+def _make_symlink_or_skip(link, target, *, target_is_directory=False):
+    try:
+        os.symlink(target, link, target_is_directory=target_is_directory)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"symlink creation unavailable on this platform: {exc}")
+
+
+def test_extract_rejects_symlink_destination_root(tmp_path, sample):
+    archive = tmp_path / "symlink-root.nxc"
+    create_archive(archive, [sample], PASSWORD, kdf_profile=(65536, 2, 1))
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    destination = tmp_path / "linked-out"
+    _make_symlink_or_skip(destination, outside, target_is_directory=True)
+
+    with pytest.raises(ArchiveError, match="destination must be a real directory"):
+        extract_archive(archive, destination, PASSWORD)
+    assert list(outside.iterdir()) == []
+
+
+def test_extract_rejects_symlinked_parent_inside_destination(tmp_path, sample):
+    archive = tmp_path / "symlink-parent.nxc"
+    create_archive(archive, [sample], PASSWORD, kdf_profile=(65536, 2, 1))
+    destination = tmp_path / "out"
+    destination.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (destination / "source").mkdir()
+    (destination / "source" / "sub").rmdir()
+    (destination / "source" / "sub").rmdir() if False else None
+    # Replace the expected nested directory with a link to a location outside root.
+    (destination / "source").rmdir()
+    _make_symlink_or_skip(destination / "source", outside, target_is_directory=True)
+
+    with pytest.raises(ArchiveError, match="unsafe extraction parent"):
+        extract_archive(archive, destination, PASSWORD)
+    assert list(outside.iterdir()) == []
+
+
+def test_extract_rejects_dangling_symlink_destination_root(tmp_path, sample):
+    archive = tmp_path / "dangling-root.nxc"
+    create_archive(archive, [sample], PASSWORD, kdf_profile=(65536, 2, 1))
+    destination = tmp_path / "dangling-out"
+    _make_symlink_or_skip(destination, tmp_path / "does-not-exist", target_is_directory=True)
+
+    with pytest.raises(ArchiveError, match="destination must be a real directory"):
+        extract_archive(archive, destination, PASSWORD)
+    assert destination.is_symlink()
