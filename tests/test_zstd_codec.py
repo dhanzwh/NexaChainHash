@@ -32,3 +32,8 @@ def test_zstd_rejects_trailing_bytes_and_concatenated_frames(suffix):
 def test_zstd_rejects_empty_input():
     with pytest.raises(zstd_codec.ZstdError, match="invalid Zstandard input"):
         zstd_codec.decompress(b"", 1)
+
+def test_zstd_rejects_truncated_frame():
+    frame = zstd_codec.compress(b"truncation must be detected")
+    with pytest.raises(zstd_codec.ZstdError):
+        zstd_codec.decompress(frame[:-1], len(b"truncation must be detected"))
