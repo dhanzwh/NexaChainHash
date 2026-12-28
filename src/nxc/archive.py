@@ -120,7 +120,9 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
                         index=0
                         while True:
                             plain=inp.read(CHUNK_SIZE)
-                            if not plain: break
+                            if not plain:
+                                after=os.fstat(inp.fileno())
+                                break
                             bytes_read += len(plain)
                             compressed=zstd_codec.compress(plain,3)
                             if len(compressed) <= MAX_PAYLOAD and len(compressed) < len(plain):
@@ -129,12 +131,11 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
                             offset=_write_record(f,header[:68],data_key,1,seq,oid,index,codec,len(plain),payload)
                             item['chunks'].append({'sequence':str(seq),'index':index,'offset':str(offset),'plain_length':str(len(plain))})
                             seq+=1; index+=1
-                    after=os.fstat(inp.fileno()) if not inp.closed else None
                     try:
                         current=src.lstat()
                     except FileNotFoundError:
                         raise ArchiveError(f'input changed while being archived: {src}') from None
-                    if (bytes_read != st.st_size or after is None or
+                    if (bytes_read != st.st_size or
                             _source_identity(after) != source_identity or
                             _source_identity(current) != source_identity):
                         raise ArchiveError(f'input changed while being archived: {src}')
