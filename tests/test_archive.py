@@ -708,3 +708,24 @@ def test_manifest_reader_rejects_excessive_entry_count():
     }
     with pytest.raises(ArchiveError, match="file-count limit exceeded"):
         _validate_manifest(manifest, bytes(16), [])
+
+
+
+def test_manifest_rejects_special_permission_bits():
+    from nxc.archive import _validate_manifest
+
+    manifest = {
+        "schema": 1,
+        "archive_id": bytes(16).hex(),
+        "files": [{
+            "id": "01" * 16,
+            "path": "payload.bin",
+            "kind": "file",
+            "size": "0",
+            "mtime_ns": None,
+            "mode": 0o4755,
+            "chunks": [],
+        }],
+    }
+    with pytest.raises(ArchiveError, match="invalid mode"):
+        _validate_manifest(manifest, bytes(16), [])
