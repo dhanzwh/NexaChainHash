@@ -401,3 +401,32 @@ def test_extract_parent_swap_after_open_does_not_redirect_file(tmp_path, sample,
     assert (moved_parent / "hello.txt").read_text(encoding="utf-8") == (
         "NXC round-trip test\n" * 1000
     )
+
+
+
+def test_create_rejects_source_replaced_with_symlink_after_enumeration(tmp_path, monkeypatch):
+    import nxc.archive as archive_module
+
+    source = tmp_path / "secret.txt"
+    outside = tmp_path / "outside.txt"
+    source.write_text("original", encoding="utf-8")
+    outside.write_text("outside secret", encoding="utf-8")
+    archive = tmp_path / "source-swap.nxc"
+
+    original_open = archive_module._open_source_file
+    swapped = False
+
+    def replace_before_open(path, expected_identity):
+        nonlocal swapped
+        if not swapped:
+            path.unlink()
+            os.symlink(outside, path)
+            swapped = True
+        return original_open(path, expected_identity)
+
+    monkeypatch.setattr(archive_module, "_open_source_file", replace_before_open)
+    with pytest.raises(ArchiveError, match="unable to open source file safely|input changed"):
+        create_archive(archive, [source], PASSWORD, kdf_profile=(65536, 2, 1))
+
+    assert swapped
+    assert not archive.exists()

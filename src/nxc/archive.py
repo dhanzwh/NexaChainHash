@@ -23,35 +23,68 @@ def _write_record(f, header_prefix, key, kind, seq, oid, idx, codec, plain_len, 
     offset=f.tell(); f.write(rh); f.write(encrypted)
     return offset
 
+def _source_identity(info):
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+
+
 def _walk_inputs(sources):
     entries=[]; seen=set()
     for source in sources:
         p=Path(source).expanduser().absolute()
-        if not p.exists(): raise ArchiveError(f'input does not exist: {p}')
-        if p.is_symlink(): raise ArchiveError('symlinks are not supported')
+        try:
+            info=p.lstat()
+        except FileNotFoundError:
+            raise ArchiveError(f'input does not exist: {p}') from None
+        if stat.S_ISLNK(info.st_mode):
+            raise ArchiveError('symlinks are not supported')
         root_name=p.name
-        if p.is_file():
-            entries.append((root_name,p,'file'))
-        elif p.is_dir():
-            entries.append((root_name,p,'directory'))
+        if stat.S_ISREG(info.st_mode):
+            entries.append((root_name,p,'file',_source_identity(info)))
+        elif stat.S_ISDIR(info.st_mode):
+            entries.append((root_name,p,'directory',_source_identity(info)))
             for base, dirs, files in os.walk(p, topdown=True, followlinks=False):
                 basep=Path(base)
                 for d in list(dirs):
                     dp=basep/d
-                    if dp.is_symlink(): raise ArchiveError('symlinks are not supported')
+                    dinfo=dp.lstat()
+                    if stat.S_ISLNK(dinfo.st_mode) or not stat.S_ISDIR(dinfo.st_mode):
+                        raise ArchiveError('symlinks and special files are not supported')
                     rel=(Path(root_name)/dp.relative_to(p)).as_posix()
-                    entries.append((rel,dp,'directory'))
+                    entries.append((rel,dp,'directory',_source_identity(dinfo)))
                 for name in files:
                     fp=basep/name
-                    if fp.is_symlink() or not fp.is_file(): raise ArchiveError('special files and symlinks are not supported')
+                    finfo=fp.lstat()
+                    if stat.S_ISLNK(finfo.st_mode) or not stat.S_ISREG(finfo.st_mode):
+                        raise ArchiveError('special files and symlinks are not supported')
                     rel=(Path(root_name)/fp.relative_to(p)).as_posix()
-                    entries.append((rel,fp,'file'))
-        else: raise ArchiveError('only regular files and directories are supported')
-    for path,_,kind in entries:
+                    entries.append((rel,fp,'file',_source_identity(finfo)))
+        else:
+            raise ArchiveError('only regular files and directories are supported')
+    for path,_,kind,_ in entries:
         if path in seen: raise ArchiveError(f'duplicate input path: {path}')
         seen.add(path)
     validate_path_set([(x[0],x[2]) for x in entries])
     return sorted(entries,key=lambda x:x[0].encode('utf-8'))
+
+
+def _open_source_file(src, expected_identity):
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+    if os.name == "posix":
+        if not hasattr(os, "O_NOFOLLOW"):
+            raise ArchiveError("platform lacks no-follow source-file opens")
+        flags |= os.O_NOFOLLOW
+    try:
+        fd = os.open(src, flags)
+    except OSError as exc:
+        raise ArchiveError(f"unable to open source file safely: {src}") from exc
+    try:
+        opened = os.fstat(fd)
+        if not stat.S_ISREG(opened.st_mode) or _source_identity(opened) != expected_identity:
+            raise ArchiveError(f"input changed during archive creation: {src}")
+        return os.fdopen(fd, "rb")
+    except Exception:
+        os.close(fd)
+        raise
 
 def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_PASSES,KDF_LANES)):
     memory_kib, passes, lanes = kdf_profile
@@ -76,14 +109,14 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
             f.write(header)
             data_key,manifest_key,footer_key=_keys(bytes(master),aid)
             manifest_files=[]; seq=0
-            for path,src,kind in entries:
-                st=src.stat(); oid=secrets.token_bytes(16)
+            for path,src,kind,source_identity in entries:
+                st=src.lstat(); oid=secrets.token_bytes(16)
                 item={'id':oid.hex(),'path':path,'kind':kind,'size':str(st.st_size if kind=='file' else 0),
                       'mtime_ns':str(st.st_mtime_ns) if hasattr(st,'st_mtime_ns') else None,
                       'mode':stat.S_IMODE(st.st_mode) & 0o7777,'chunks':[]}
                 if kind=='file':
                     bytes_read=0
-                    with src.open('rb') as inp:
+                    with _open_source_file(src, source_identity) as inp:
                         index=0
                         while True:
                             plain=inp.read(CHUNK_SIZE)
@@ -96,8 +129,14 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
                             offset=_write_record(f,header[:68],data_key,1,seq,oid,index,codec,len(plain),payload)
                             item['chunks'].append({'sequence':str(seq),'index':index,'offset':str(offset),'plain_length':str(len(plain))})
                             seq+=1; index+=1
-                    after=src.stat()
-                    if bytes_read != st.st_size or after.st_size != st.st_size or after.st_mtime_ns != st.st_mtime_ns:
+                    after=os.fstat(inp.fileno()) if not inp.closed else None
+                    try:
+                        current=src.lstat()
+                    except FileNotFoundError:
+                        raise ArchiveError(f'input changed while being archived: {src}') from None
+                    if (bytes_read != st.st_size or after is None or
+                            _source_identity(after) != source_identity or
+                            _source_identity(current) != source_identity):
                         raise ArchiveError(f'input changed while being archived: {src}')
                 manifest_files.append(item)
             manifest={'schema':1,'archive_id':aid.hex(),'files':manifest_files}
