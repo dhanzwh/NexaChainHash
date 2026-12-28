@@ -1,6 +1,6 @@
 # NXC
 
-**NXC** is the working name of a cross-platform archive and compression format using the .nxc extension.
+**NexaChainHash** is the working name of a cross-platform archive and compression format using the .nxc extension.
 
 > **Version:** Alpha 0.02  
 > **Status:** Normative format candidate under review  
