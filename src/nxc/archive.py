@@ -206,10 +206,12 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
     _validate_input_limits(entries)
     pw=bytearray(normalize_password(password))
     master=bytearray(secrets.token_bytes(32)); salt=secrets.token_bytes(16); aid=secrets.token_bytes(16); wrap_nonce=secrets.token_bytes(24)
-    parent_fd=None; tmp_name=None; tmp_path=None; fd=None; tmp_created=False
+    parent_fd=None; tmp_name=None; tmp_path=None; fd=None; tmp_created=False; published=False; parent_identity=None
     try:
         if os.name == "posix":
             parent_fd=_open_existing_absolute_directory(out.parent)
+            parent_stat=os.fstat(parent_fd)
+            parent_identity=(parent_stat.st_dev,parent_stat.st_ino)
             try:
                 os.stat(out.name, dir_fd=parent_fd, follow_symlinks=False)
             except FileNotFoundError:
@@ -288,8 +290,18 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
             f.flush(); os.fsync(f.fileno())
         if os.name == "posix":
             os.link(tmp_name,out.name,src_dir_fd=parent_fd,dst_dir_fd=parent_fd,follow_symlinks=False)
+            published=True
             os.unlink(tmp_name,dir_fd=parent_fd)
             tmp_name=None
+            try:
+                current_parent=out.parent.lstat()
+                current_identity=(current_parent.st_dev,current_parent.st_ino)
+            except OSError:
+                current_identity=None
+            if current_identity != parent_identity:
+                os.unlink(out.name,dir_fd=parent_fd)
+                published=False
+                raise ArchiveError('output parent changed during archive creation')
         else:
             os.link(tmp_path,out)
             os.unlink(tmp_path)
@@ -299,6 +311,9 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
     except Exception:
         if fd is not None:
             try: os.close(fd)
+            except OSError: pass
+        if parent_fd is not None and published:
+            try: os.unlink(out.name,dir_fd=parent_fd)
             except OSError: pass
         if parent_fd is not None and tmp_name is not None and tmp_created:
             try: os.unlink(tmp_name,dir_fd=parent_fd)
