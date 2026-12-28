@@ -40,10 +40,19 @@ Exit criteria:
 Purpose: make untrusted archive metadata fail closed before it can trigger oversized work, inconsistent parsing, or unsafe extraction.
 
 **Current batch plan (recorded before implementation):**
-- [ ] `src/nxc/format.py`: centralize and enforce exact KDF parameter bounds on both header writing and reading; require exact integer types for DATA chunk indices; bound decimal-string lengths before integer conversion.
-- [ ] `src/nxc/archive.py`: apply the same KDF profile limits before archive creation; reject malformed manifest numeric fields consistently and retain bounded record scanning.
-- [ ] `tests/test_archive.py`: add adversarial cases for KDF boundary values, boolean/float chunk indices, oversized decimal strings, malformed metadata, record truncation, and tampering.
-- [ ] `docs/roadmap.md`: record this batch plan now, then mark only verified work complete after implementation and tests.
+- [x] `src/nxc/format.py`: centralize and enforce exact KDF parameter bounds on both header writing and reading; require exact integer types for DATA chunk indices; bound decimal-string lengths before integer conversion.
+- [x] `src/nxc/archive.py`: apply the same KDF profile limits before archive creation; reject malformed manifest numeric fields consistently and retain bounded record scanning.
+- [x] `tests/test_archive.py`: add adversarial cases for KDF boundary values, boolean/float chunk indices, oversized decimal strings, malformed metadata, record truncation, and tampering.
+- [x] `docs/roadmap.md`: implementation status updated after Linux and Windows CI passed.
+
+**Verified result:** commit `8462522` passed the Python test suite and independent Go vector checks on Ubuntu and Windows. The macOS job remains queued and is intentionally excluded from the active CI matrix for now; macOS support is not yet verified.
+
+**Next parser/fuzz batch plan:**
+- [ ] Make deeply nested or non-scalar JSON fail with a controlled `FormatError`, not an uncaught runtime exception.
+- [ ] Add a bounded JSON nesting-depth check before canonical re-serialization.
+- [ ] Add a standalone mutation/fuzz harness for header, record, and canonical JSON parsing.
+- [ ] Add deterministic regression tests for nesting limits, escaped surrogate input, and malformed parser inputs.
+- [ ] Run the complete suite and independent Go vectors on Linux and Windows.
 
 This batch does not claim to solve filesystem race conditions. A separate extraction-safety review will examine symlink/TOCTOU behavior and platform-specific directory-handle support.
 
@@ -60,7 +69,8 @@ Files expected to change: `src/nxc/format.py`, `src/nxc/archive.py`, `src/nxc/zs
 
 **Status: Planned, follows safety hardening**
 
-- Review hosted CI results for Linux, Windows, and macOS and fix platform-specific failures.
+- [x] Review hosted CI results for Linux and Windows; current parser-hardening batch passed both.
+- [ ] macOS hosted validation is deferred because the runner remained queued; do not claim macOS support until a macOS run completes.
 - Run the headless CLI in Android Termux on a real supported device.
 - Measure creation, verification, extraction, peak memory, and KDF latency on representative desktop and Android hardware.
 - Establish CPU-only baseline before considering SIMD or optional compression acceleration.

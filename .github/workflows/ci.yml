@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -20,9 +20,6 @@ jobs:
       - name: Install native dependencies (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libsodium23 libzstd1
-      - name: Install native dependencies (macOS)
-        if: runner.os == 'macOS'
-        run: brew install libsodium zstd
       - name: Install native dependencies (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
