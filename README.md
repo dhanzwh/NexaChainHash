@@ -2,7 +2,7 @@
 
 **NexaChainHash** is the working name of a cross-platform archive and compression format using the .nxc extension.
 
-> **Version:** Alpha 0.02  
+> **Version:** Alpha 0.06  
 > **Status:** Normative format candidate under review  
 > **Security status:** Experimental design. Not suitable for protecting real secrets.
 
@@ -38,7 +38,7 @@ These are design choices and candidates, not proof of security. The binary forma
 
 ## Project status
 
-Alpha 0.01 established the repository and initial threat model. Alpha 0.02 is defining the byte-level container specification, record framing, key usage, metadata encoding, and parser requirements.
+Alpha 0.01 established the repository and initial threat model. Alpha 0.03 is performing specification verification. Alpha 0.06 has added explicit DATA payload bounds, a constrained Zstandard frame profile, and strict candidate JSON schema and numeric validation rules. These rules remain subject to independent review and conformance testing.
 
 There is **no production-ready archive writer, reader, encryption implementation, or compatibility guarantee**. Do not use this project to store sensitive data.
 
@@ -46,7 +46,7 @@ There is **no production-ready archive writer, reader, encryption implementation
 
 - [Architecture](docs/architecture.md)
 - [Threat model](docs/threat-model.md)
-- [Alpha 0.02 format specification](docs/format-v1-spec.md)
+- [NXC v1 format specification](docs/format-v1-spec.md)
 - [Test-vector plan and requirements](docs/test-vectors.md)
 - [Initial deterministic test vectors](docs/test-vectors-v1.md)
 - [Historical structural draft](docs/format-v1-draft.md)

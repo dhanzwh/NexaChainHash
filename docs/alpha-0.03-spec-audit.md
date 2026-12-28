@@ -88,11 +88,13 @@ The current specification identifies standard Zstandard frames but does not yet 
 
 **Required resolution:** Specify a narrow, testable Zstandard profile before implementation.
 
-### A03-03: Canonical JSON numeric and schema rules remain incomplete
+### A03-03: Canonical JSON numeric and schema rules remain incomplete (candidate rules added in Alpha 0.06)
 
 The specification uses JCS and decimal strings for 64-bit quantities, but still leaves some constraints open, including exact integer ranges for JSON numeric fields and strict schema validation behavior.
 
-**Required resolution:** Define every field's accepted type, range, nullability, and canonical representation.
+**Alpha 0.06 update:** The candidate specification now defines exact top-level, file-entry, chunk-entry, and footer keys; accepted JSON types; canonical signed and unsigned decimal-string grammars; integer ranges; nullability; array ordering; uniqueness; chunk-to-record cross-checks; and footer count/sequence relationships.
+
+**Remaining verification:** Independently review these rules and add positive/negative fixtures for boundary values, wrong types, duplicate keys, non-canonical JCS input, and inconsistent cross-references. This finding is addressed at the candidate-specification level, not closed for format freeze.
 
 ### A03-04: Unicode and path collision policy is not fully portable
 
@@ -133,3 +135,8 @@ The current fixtures identify their generating libraries, but no second independ
 This document is the deliverable for the initial Alpha 0.03 task: a documented structural consistency audit.
 
 The next task should be selected only after reviewing this audit. No archive engine implementation is authorized by this document, and NXC v1 remains an unfrozen candidate.
+
+
+## 7. Alpha 0.06 audit update
+
+The specification now has a strict candidate JSON schema and numeric-validation section. This update was a documentation change only. No parser was implemented, no JSON conformance tests were executed, and no independent review has yet confirmed interoperability. The A03-03 finding is therefore **specified but not independently verified**.

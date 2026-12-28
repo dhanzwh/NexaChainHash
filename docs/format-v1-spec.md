@@ -1,6 +1,6 @@
 # NXC v1 Container Format Specification
 
-**Status:** Alpha 0.05 normative design candidate  
+**Status:** Alpha 0.06 normative design candidate  
 **Document version:** 0.2.0  
 **Stability:** NOT FROZEN. This is an implementation target for review, not an interoperability guarantee.
 
@@ -143,14 +143,14 @@ The maximum number of records encrypted under any one derived key in an archive 
 
 ## 8. Canonical manifest
 
-MANIFEST plaintext is UTF-8 JSON in RFC 8785 JSON Canonicalization Scheme (JCS) form. Duplicate object keys, invalid UTF-8, non-canonical encoding, and unsupported schema versions MUST be rejected. JSON number ranges and canonical integer constraints remain subject to review in Alpha 0.02.
+MANIFEST plaintext is UTF-8 JSON in RFC 8785 JSON Canonicalization Scheme (JCS) form. Duplicate object keys, invalid UTF-8, non-canonical encoding, and unsupported schema versions MUST be rejected. The complete schema and numeric constraints below are normative for this candidate.
 
 The top-level object has exactly:
 - schema: integer 1.
 - archive_id: lowercase hexadecimal encoding of the header's 16-byte archive ID.
 - files: array sorted by ascending bytewise order of path UTF-8 encodings.
 
-Because interoperable JSON numbers are not safe for the full unsigned 64-bit range, every 64-bit integer in the manifest and footer is encoded as a canonical base-10 string, not a JSON number. Such strings MUST contain no leading plus sign, no leading zero except the value 0, and no exponent or decimal point. Signed timestamp strings use an optional leading minus sign and the same canonical decimal rules. 32-bit values and schema identifiers remain JSON integers.
+Because interoperable JSON numbers are not safe for the full unsigned 64-bit range, every 64-bit integer in the manifest and footer is encoded as a canonical base-10 string, not a JSON number. Unsigned decimal strings MUST match `0|[1-9][0-9]*` and MUST parse within 0 to 2^64−1. Signed decimal strings MUST match `0|-?[1-9][0-9]*` and MUST parse within −2^63 to 2^63−1. A negative zero representation is forbidden. Exponents, decimal points, plus signs, whitespace, and leading zeroes are forbidden. JSON integer fields MUST be integral JSON numbers within the interoperable safe-integer range −(2^53−1) through +(2^53−1), with each field further restricted below.
 
 Each file entry has exactly:
 - id: unique lowercase hexadecimal 16-byte nonzero object ID.
@@ -158,18 +158,36 @@ Each file entry has exactly:
 - kind: file or directory.
 - size: canonical decimal string representing unsigned 64-bit logical size; zero for directories.
 - mtime_ns: nullable canonical decimal string representing signed 64-bit Unix timestamp in nanoseconds.
-- mode: nullable portable permission-bit integer.
+- mode: nullable JSON integer in the inclusive range 0 through 4095 (octal 07777), representing portable permission and special mode bits.
 - chunks: array, empty for directories and empty files.
 
 Each chunk descriptor has exactly:
 - sequence: canonical decimal string representing the DATA record sequence number.
-- index: JSON integer representing the chunk index.
+- index: JSON integer in the inclusive range 0 through 4,294,967,295, representing the chunk index.
 - offset: canonical decimal string representing the absolute byte offset of the DATA record header from archive start.
 - plain_length: canonical decimal string representing the uncompressed length.
 
 Paths and file IDs MUST be unique. Every DATA record MUST be referenced exactly once. Chunk indices MUST be contiguous from zero. The sum of chunk plain lengths MUST equal the file size. Directories MUST have zero size and no chunks.
 
-Manifest plaintext is limited to 64 MiB. Implementations MAY impose a lower configurable limit. Untrusted manifest values MUST NOT trigger unbounded allocation.
+Manifest plaintext is limited to 64 MiB. Implementations MAY impose lower configurable limits for manifest bytes, file count, chunk count, path length, and aggregate decoded metadata. Limits MUST be checked while parsing, before allocating arrays or strings based on untrusted declared counts. The parser MUST NOT preallocate from a count until that count has been validated against the configured limit and the remaining input length.
+
+### 8.2 Exact schema and numeric validation
+
+The MANIFEST top-level value MUST be a JSON object containing exactly `schema`, `archive_id`, and `files`. `schema` MUST be the JSON integer `1`. `archive_id` MUST be exactly 32 lowercase hexadecimal ASCII characters and MUST equal the header archive ID. `files` MUST be an array.
+
+Each file object MUST contain exactly `id`, `path`, `kind`, `size`, `mtime_ns`, `mode`, and `chunks`. `id` MUST be exactly 32 lowercase hexadecimal ASCII characters and MUST NOT encode an all-zero object ID. `path` MUST be a non-empty string satisfying Section 8.1. `kind` MUST be exactly `file` or `directory`. `size` MUST be a canonical unsigned 64-bit decimal string. `mtime_ns` MUST be either JSON null or a canonical signed 64-bit decimal string. `mode` MUST be either JSON null or an integer from 0 through 4095 inclusive. `chunks` MUST be an array.
+
+Each chunk object MUST contain exactly `sequence`, `index`, `offset`, and `plain_length`. `sequence` and `offset` MUST be canonical unsigned 64-bit decimal strings. `index` MUST be an integer from 0 through 4,294,967,295 inclusive. `plain_length` MUST be a canonical unsigned decimal string from 1 through 16,777,216 inclusive.
+
+Unknown keys MUST be rejected in v1.0. Missing keys, wrong JSON types, null values where not explicitly allowed, out-of-range values, and duplicate keys MUST be rejected. Booleans MUST NOT be accepted as integers. Parsers MUST distinguish JSON booleans from JSON numbers even in languages where the runtime type system aliases them.
+
+The `files` array MUST be strictly sorted by the unsigned bytewise lexicographic order of each path's UTF-8 encoding. Equal or descending adjacent path encodings MUST be rejected. File IDs MUST be unique. Paths MUST be unique after NFC normalization and the collision checks in Section 8.1.
+
+For a directory, `size` MUST be `0` and `chunks` MUST be empty. For a file, chunk indices MUST start at zero and increase by exactly one. The sum of `plain_length` values MUST be computed with checked arithmetic and MUST equal `size`. An empty file MUST have size `0` and no chunks; a non-empty file MUST have at least one chunk. Each chunk sequence MUST identify one DATA record, and each DATA record MUST be referenced exactly once. The sequence and offset in each descriptor MUST match the scanned record's authenticated framing. A descriptor MUST NOT be accepted solely because its manifest fields are internally consistent.
+
+The FOOTER object MUST contain exactly the fields and types defined in Section 10. `schema` MUST be the JSON integer `1`. Its decimal-string fields MUST obey the unsigned 64-bit rules above. `data_record_count` MUST equal the number of DATA records. `manifest_sequence` MUST equal `data_record_count`. `total_record_count` MUST equal `data_record_count + 2`, using checked arithmetic. `manifest_offset` MUST equal the actual absolute offset of the MANIFEST record header. The FOOTER record sequence MUST equal `data_record_count + 1`.
+
+JCS canonicalization MUST be checked against the original plaintext bytes. Parsing and then reserializing to a different canonical representation MUST NOT be treated as proof that the original input was canonical.
 
 ### 8.1 Path safety
 
@@ -243,7 +261,7 @@ No implementation may claim NXC is unbreakable, government-proof, or immune to a
 ## 14. Alpha 0.02 review blockers
 
 1. Independently review every header offset and byte count.
-2. Confirm JCS and define exact JSON integer constraints.
+2. Confirm JCS and define exact JSON integer constraints. **Candidate schema and numeric rules added in Alpha 0.06; independent review and conformance vectors remain required.**
 3. Define exact Zstandard frame constraints and decoder window limits. **Addressed in Alpha 0.05; requires implementation-level conformance testing.**
 4. Decide whether JSON metadata is acceptable for large archives and constrained devices.
 5. Pin Unicode normalization version and portable path collision behavior.
@@ -253,4 +271,4 @@ No implementation may claim NXC is unbreakable, government-proof, or immune to a
 9. Define stronger cross-checks between footer, manifest, and scanned records if needed.
 10. Review the security of the complete construction before freezing.
 
-Until these items are resolved and test vectors exist, this remains an Alpha 0.02 candidate, not a frozen standard.
+Until these items are resolved and test vectors exist, this remains an unfrozen NXC v1 candidate.

@@ -2,6 +2,25 @@
 
 All notable project changes are recorded here.
 
+## [Alpha 0.06] - 2026-12-28
+
+### Added
+- Defined exact canonical decimal-string grammars and signed/unsigned 64-bit numeric ranges for manifest and footer fields.
+- Defined accepted JSON types and ranges for schema identifiers, chunk indices, and portable mode bits.
+- Added exact-key schema validation, strict file ordering and uniqueness checks, chunk-to-record cross-checks, and footer count/sequence consistency rules.
+- Added parser guidance for validating untrusted collection counts before allocation.
+
+### Changed
+- Updated the NXC v1 specification status and README project status to Alpha 0.06.
+- Marked the JSON schema and numeric-rule audit item as addressed at candidate-specification level, pending independent review and conformance vectors.
+
+### Not implemented
+- No archive parser or writer.
+- No cryptographic implementation or independent cryptographic audit.
+- No compression implementation or conformance test suite.
+- No frozen interoperable binary format or production security claim.
+
+
 ## [Alpha 0.02] - 2026-12-28
 
 ### Added
