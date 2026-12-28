@@ -66,35 +66,35 @@ def _walk_posix_directory(root_name, root_path, entries):
         def visit(directory_fd, relative):
             try:
                 with os.scandir(directory_fd) as scan:
-                    names = [entry.name for entry in scan]
+                    for entry in scan:
+                        name = entry.name
+                        try:
+                            info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+                        except OSError as exc:
+                            raise ArchiveError(f"source changed during archive enumeration: {relative / name}") from exc
+                        child_relative = relative / name
+                        child_path = root_path / child_relative
+                        archive_path = (Path(root_name) / child_relative).as_posix()
+                        identity = _source_identity(info)
+                        if stat.S_ISDIR(info.st_mode):
+                            try:
+                                child_fd = os.open(name, flags, dir_fd=directory_fd)
+                            except OSError as exc:
+                                raise ArchiveError(f"source directory changed during archive enumeration: {child_path}") from exc
+                            try:
+                                opened = os.fstat(child_fd)
+                                if _source_identity(opened) != identity:
+                                    raise ArchiveError(f"source directory changed during archive enumeration: {child_path}")
+                                entries.append((archive_path, child_path, "directory", identity))
+                                visit(child_fd, child_relative)
+                            finally:
+                                os.close(child_fd)
+                        elif stat.S_ISREG(info.st_mode):
+                            entries.append((archive_path, child_path, "file", identity))
+                        else:
+                            raise ArchiveError("special files and symlinks are not supported")
             except OSError as exc:
                 raise ArchiveError(f"unable to enumerate source directory: {relative}") from exc
-            for name in names:
-                try:
-                    info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
-                except OSError as exc:
-                    raise ArchiveError(f"source changed during archive enumeration: {relative / name}") from exc
-                child_relative = relative / name
-                child_path = root_path / child_relative
-                archive_path = (Path(root_name) / child_relative).as_posix()
-                identity = _source_identity(info)
-                if stat.S_ISDIR(info.st_mode):
-                    try:
-                        child_fd = os.open(name, flags, dir_fd=directory_fd)
-                    except OSError as exc:
-                        raise ArchiveError(f"source directory changed during archive enumeration: {child_path}") from exc
-                    try:
-                        opened = os.fstat(child_fd)
-                        if _source_identity(opened) != identity:
-                            raise ArchiveError(f"source directory changed during archive enumeration: {child_path}")
-                        entries.append((archive_path, child_path, "directory", identity))
-                        visit(child_fd, child_relative)
-                    finally:
-                        os.close(child_fd)
-                elif stat.S_ISREG(info.st_mode):
-                    entries.append((archive_path, child_path, "file", identity))
-                else:
-                    raise ArchiveError("special files and symlinks are not supported")
 
         visit(root_fd, Path())
     finally:
