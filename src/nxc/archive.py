@@ -53,7 +53,8 @@ def _append_input_entry(entries, entry):
 
 
 def _source_identity(info):
-    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_mode)
+    change_time = info.st_ctime_ns if os.name == "posix" else 0
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, change_time, info.st_mode)
 
 
 def _walk_posix_directory(root_name, root_path, entries):
