@@ -1,6 +1,6 @@
 # NXC v1 Container Format Specification
 
-**Status:** Alpha 0.09 normative design candidate  
+**Status:** Normative design candidate  
 **Document version:** 0.2.0  
 **Stability:** NOT FROZEN. This is an implementation target for review, not an interoperability guarantee.
 

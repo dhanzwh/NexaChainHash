@@ -1,6 +1,6 @@
 # NXC Architecture
 
-**Document status:** Architecture overview updated for Alpha 0.10  
+**Document status:** Architecture overview for the current executable prototype  
 **Normative status:** Non-normative. Subject to cryptographic and implementation review.
 
 ## 1. Design goals
@@ -66,7 +66,7 @@ The large XChaCha nonce makes random nonce generation practical, but it does not
 
 ## 6. Chunk pipeline
 
-The Alpha 0.10 prototype implements the following write pipeline:
+The current prototype implements the following write pipeline:
 
 1. Discover files and collect metadata.
 2. Split file data into bounded chunks.
@@ -76,7 +76,7 @@ The Alpha 0.10 prototype implements the following write pipeline:
 6. Build and encrypt an authenticated manifest describing files and their chunk records.
 7. Finalize an authenticated footer only after all required records are successfully written.
 
-The Alpha 0.10 prototype implements the following read pipeline:
+The current prototype implements the following read pipeline:
 
 1. Validate public framing and resource limits.
 2. Derive the KEK and authenticate/decrypt the wrapped master key.
@@ -127,7 +127,7 @@ The design cannot protect plaintext or keys from a sufficiently privileged attac
 The byte-level candidate is documented in [format-v1-spec.md](format-v1-spec.md). The DATA-record fixture in [test-vectors-v1.md](test-vectors-v1.md) uses the current complete-header-prefix record-AAD construction, but still requires independent reproduction. Both remain under review and are not frozen. The complete format and implementation require independent review before any production security claim.
 
 
-## 12. Alpha 0.10 implementation notes
+## 12. Current implementation notes
 
 The first executable implementation is a Python command-line prototype using `argon2-cffi` for Argon2id and native libsodium/libzstd libraries through narrow `ctypes` adapters for XChaCha20-Poly1305 and Zstandard. It implements create, list, verify, and extract operations with per-operation no-echo password prompts. The parser applies a local 1,000,000-record cap, a 512 MiB Argon2 memory ceiling, and a 1 TiB aggregate extraction budget.
 
