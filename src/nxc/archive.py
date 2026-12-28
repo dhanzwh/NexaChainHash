@@ -28,6 +28,22 @@ def _stat_is_reparse_point(info):
     return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & reparse_flag)
 
 
+def _open_existing_absolute_directory(path):
+    if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
+        raise ArchiveError("platform lacks no-follow directory operations")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    current = os.open(os.path.sep, flags)
+    try:
+        for part in path.parts[1:]:
+            child = os.open(part, flags, dir_fd=current)
+            os.close(current)
+            current = child
+        return current
+    except OSError as exc:
+        os.close(current)
+        raise ArchiveError(f"output parent is missing or contains a symlink/non-directory: {exc}") from exc
+
+
 def _source_identity(info):
     return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
 
@@ -158,9 +174,33 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
     if not entries: raise ArchiveError('no input files')
     pw=bytearray(normalize_password(password))
     master=bytearray(secrets.token_bytes(32)); salt=secrets.token_bytes(16); aid=secrets.token_bytes(16); wrap_nonce=secrets.token_bytes(24)
-    fd,tmp=tempfile.mkstemp(prefix='.nxc-',suffix='.tmp',dir=out.parent)
+    parent_fd=None; tmp_name=None; tmp_path=None; fd=None
     try:
+        if os.name == "posix":
+            parent_fd=_open_existing_absolute_directory(out.parent)
+            try:
+                os.stat(out.name, dir_fd=parent_fd, follow_symlinks=False)
+            except FileNotFoundError:
+                pass
+            else:
+                raise ArchiveError('output already exists; refusing to overwrite')
+            flags=os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+            for _ in range(16):
+                tmp_name=f".nxc-{secrets.token_hex(12)}.tmp"
+                try:
+                    fd=os.open(tmp_name, flags, 0o600, dir_fd=parent_fd)
+                    break
+                except FileExistsError:
+                    continue
+            if fd is None:
+                raise ArchiveError("unable to allocate a unique temporary archive name")
+        else:
+            if out.exists(): raise ArchiveError('output already exists; refusing to overwrite')
+            if not out.parent.is_dir(): raise ArchiveError('output parent directory does not exist')
+            fd,tmp_path=tempfile.mkstemp(prefix='.nxc-',suffix='.tmp',dir=out.parent)
+
         with os.fdopen(fd,'w+b') as f:
+            fd=None
             prefix=pack_header(memory_kib,passes,lanes,salt,aid,wrap_nonce,bytes(48))[:68]
             kek=argon2id(bytes(pw),salt,memory_kib,passes,lanes)
             wrapped=aead_encrypt(bytes(kek),wrap_nonce,bytes(master),prefix)
@@ -208,13 +248,30 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
             footer_raw=canonical_json(footer)
             _write_record(f,header[:68],footer_key,3,seq+1,bytes(16),0,0,0,footer_raw)
             f.flush(); os.fsync(f.fileno())
-        os.link(tmp,out); os.unlink(tmp)
+        if os.name == "posix":
+            os.link(tmp_name,out.name,src_dir_fd=parent_fd,dst_dir_fd=parent_fd,follow_symlinks=False)
+            os.unlink(tmp_name,dir_fd=parent_fd)
+            tmp_name=None
+        else:
+            os.link(tmp_path,out)
+            os.unlink(tmp_path)
+            tmp_path=None
         return out
+
     except Exception:
-        try: os.unlink(tmp)
-        except OSError: pass
+        if fd is not None:
+            try: os.close(fd)
+            except OSError: pass
+        if parent_fd is not None and tmp_name is not None:
+            try: os.unlink(tmp_name,dir_fd=parent_fd)
+            except OSError: pass
+        if tmp_path is not None:
+            try: os.unlink(tmp_path)
+            except OSError: pass
         raise
     finally:
+        if parent_fd is not None:
+            os.close(parent_fd)
         for secret in (pw,master):
             for i in range(len(secret)): secret[i]=0
         if 'kek' in locals():
