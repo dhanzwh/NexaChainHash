@@ -24,7 +24,16 @@ All notable project changes are recorded here.
 
 ## Next planned upgrade: Alpha 0.09
 
-**Planned feature: Independent test-vector reproduction and complete archive fixture**
+**Planned feature: One-time password handling rules and independent test-vector reproduction**
+
+- Define the password as per-operation input: archive creation, inspection/opening, and extraction each require explicit password entry.
+- Prohibit persistent password storage by the NXC application, archive format, configuration, logs, or unattended credential caching. Clarify that a password may be re-entered and is not a cryptographically single-use token.
+- Define the lifetime and cleanup expectations for in-memory password, KEK, and unwrapped master-key material after each operation.
+- Regenerate the DATA-record fixture using the Alpha 0.08 record-AAD construction.
+- Independently reproduce primitive, header, and DATA-record fixtures with a second implementation.
+- Add a complete canonical MANIFEST and FOOTER archive fixture with exact offsets, sequences, and record counts.
+- Add negative vectors for malformed canonical JSON, tampering, truncation, record-order errors, and footer inconsistencies.
+- Document reproducible fixture-generation commands and exact dependency versions.
 
 - Regenerate the DATA-record fixture using the Alpha 0.08 record-AAD construction.
 - Independently reproduce Argon2id, HKDF-SHA-512, XChaCha20-Poly1305, header, and DATA-record fixtures with a second implementation.

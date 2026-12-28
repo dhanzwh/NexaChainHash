@@ -99,7 +99,18 @@ NXC must not be described as production-secure until the complete construction a
 
 ## Next planned upgrade: Alpha 0.09
 
-**Feature: Independent test-vector reproduction and complete archive fixture**
+**Feature: One-time password handling rules and independent test-vector reproduction**
+
+- [ ] Specify that each archive operation requires the user to enter the password again; NXC must not persist or automatically reuse it.
+- [ ] Distinguish per-operation password entry from a cryptographically single-use password.
+- [ ] Define in-memory secret lifetime and best-effort cleanup expectations for passwords, KEKs, and unwrapped master keys.
+- [ ] Regenerate the DATA-record fixture using the Alpha 0.08 record-AAD construction.
+- [ ] Independently reproduce the existing primitive and header fixtures with a second implementation.
+- [ ] Add a complete canonical MANIFEST and FOOTER archive fixture.
+- [ ] Add negative vectors for malformed canonical JSON, tampering, truncation, record-order errors, and footer inconsistencies.
+- [ ] Document reproducible fixture-generation commands and exact dependency versions.
+
+**Exit gate:** Password persistence behavior is unambiguous, current fixtures are independently reproduced, and a complete archive fixture is byte-exact. Do not claim cross-platform secret-memory erasure because ordinary application runtimes and operating systems cannot guarantee it.
 
 - [ ] Regenerate the DATA-record fixture using the Alpha 0.08 record-AAD construction.
 - [ ] Independently reproduce the existing primitive and header fixtures with a second implementation.
