@@ -110,7 +110,7 @@ NXC must not be described as production-secure until the complete construction a
 
 ## Alpha 0.10: Executable command-line prototype
 
-- [ ] Add a Python package with a portable `nxc` command-line entry point and pinned dependencies.
+- [ ] Add a Python package with a portable `nxc` command-line entry point and pinned dependencies.\n- [ ] Add `.gitignore` rules for Python caches, build artifacts, and local environments.\n- [ ] Align the architecture and format specification text with the Alpha 0.09 password policy and Alpha 0.10 implementation scope.
 - [ ] Implement archive creation with per-file chunking, stored/Zstandard compression, fresh keys/nonces, and authenticated record writing.
 - [ ] Implement bounded archive scanning, password unlock, authenticated manifest/footer validation, and integrity verification.
 - [ ] Implement archive listing only after successful authentication.

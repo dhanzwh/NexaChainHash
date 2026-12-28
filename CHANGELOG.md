@@ -15,7 +15,7 @@ This entry records the intended scope before implementation. It is a plan, not a
 - `src/nxc/archive.py`: chunked create, list/verify, and safe extraction operations using stored and Zstandard chunks.
 - `tests/`: headless unit, round-trip, wrong-password, tamper, truncation, path-safety, and resource-limit tests.
 - `.github/workflows/ci.yml`: automated command-line test workflow on supported hosted operating systems.
-- `README.md`, `docs/cli.md`, and `docs/roadmap.md`: installation, command reference, prototype limitations, and milestone status.
+- `README.md`, `docs/cli.md`, and `docs/roadmap.md`: installation, command reference, prototype limitations, and milestone status.\n\n**Implementation-plan addendum (recorded before the implementation commit):**\n- `docs/format-v1-spec.md`: remove the stale Alpha 0.08 password-change sentence that contradicts Alpha 0.09's explicit deferral of password rotation.\n- `docs/architecture.md`: align the overview with the actual Alpha 0.10 CLI and current compression scope.\n- `.gitignore`: exclude Python bytecode, test caches, build output, and local virtual environments.\n- `pyproject.toml`: require Python 3.13+, the first supported baseline that supplies the pinned Unicode 15.1.0 database in the tested runtime.\n\nThis addendum expands the exact implementation file list to include the documentation consistency fix and runtime baseline discovered during implementation review.
 
 **Implementation constraints:**
 - Use established dependencies for Argon2id, XChaCha20-Poly1305, and Zstandard. Do not implement cryptographic primitives.
