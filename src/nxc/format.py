@@ -12,6 +12,7 @@ MAX_CHUNK = 16 * 1024 * 1024
 MAX_PAYLOAD = 17 * 1024 * 1024
 MAX_MANIFEST = 64 * 1024 * 1024
 MAX_FOOTER = 1024 * 1024
+MAX_JSON_DEPTH = 64
 MIN_KDF_MEMORY_KIB = 65536
 MAX_KDF_MEMORY_KIB = 524288
 MIN_KDF_PASSES = 2
@@ -40,13 +41,44 @@ def _pairs_no_duplicates(pairs):
         out[k] = v
     return out
 
+def _check_json_depth(raw: bytes) -> None:
+    """Reject excessive JSON nesting before invoking the recursive decoder."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for byte in raw:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif byte == 0x5c:
+                escaped = True
+            elif byte == 0x22:
+                in_string = False
+            continue
+        if byte == 0x22:
+            in_string = True
+        elif byte in (0x5b, 0x7b):
+            depth += 1
+            if depth > MAX_JSON_DEPTH:
+                raise FormatError('JSON nesting exceeds the local depth limit')
+        elif byte in (0x5d, 0x7d):
+            depth -= 1
+
+
 def parse_canonical_json(raw: bytes):
+    if not isinstance(raw, bytes):
+        raise FormatError('JSON input must be bytes')
+    _check_json_depth(raw)
     try:
         value = json.loads(raw.decode('utf-8'), object_pairs_hook=_pairs_no_duplicates,
                            parse_constant=lambda _: (_ for _ in ()).throw(FormatError('invalid JSON constant')))
-    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, TypeError) as e:
+        encoded = canonical_json(value)
+    except FormatError:
+        raise
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, TypeError,
+            ValueError, OverflowError) as e:
         raise FormatError('invalid UTF-8 JSON') from e
-    if canonical_json(value) != raw: raise FormatError('JSON is not canonical')
+    if encoded != raw: raise FormatError('JSON is not canonical')
     return value
 
 def normalize_password(password: str) -> bytes:

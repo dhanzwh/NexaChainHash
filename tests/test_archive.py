@@ -148,3 +148,28 @@ def test_truncation_at_header_and_record_boundaries_rejected(tmp_path, sample, c
     archive.write_bytes(raw[:cut])
     with pytest.raises((ArchiveError, FormatError)):
         inspect_archive(archive, PASSWORD)
+
+
+@pytest.mark.parametrize("raw", [
+    b'[' * 65 + b'0' + b']' * 65,
+    b'{"a":' + b'[' * 65 + b'0' + b']' * 65 + b'}',
+])
+def test_canonical_json_rejects_excessive_nesting(raw):
+    from nxc.format import parse_canonical_json
+
+    with pytest.raises(FormatError):
+        parse_canonical_json(raw)
+
+
+def test_canonical_json_rejects_unpaired_surrogate():
+    from nxc.format import parse_canonical_json
+
+    with pytest.raises(FormatError):
+        parse_canonical_json(b'"\\ud800"')
+
+
+def test_canonical_json_requires_bytes():
+    from nxc.format import parse_canonical_json
+
+    with pytest.raises(FormatError):
+        parse_canonical_json('{"schema":1}')
