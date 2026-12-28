@@ -316,7 +316,11 @@ def _extract_posix(f, h, manifest, records, data_key, root):
         # beneath the already-open root, never by re-resolving an absolute path.
         for item in manifest["files"]:
             parts = item["path"].split("/")
-            parent_fd = _open_relative_parent(root_fd, parts[:-1], create=True)
+            try:
+                parent_fd = _open_relative_parent(root_fd, parts[:-1], create=False)
+            except FileNotFoundError:
+                # A not-yet-created parent cannot contain a pre-existing leaf.
+                continue
             try:
                 try:
                     os.stat(parts[-1], dir_fd=parent_fd, follow_symlinks=False)
