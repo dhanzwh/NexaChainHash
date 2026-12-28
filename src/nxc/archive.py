@@ -247,7 +247,7 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
                 st=src.lstat(); oid=secrets.token_bytes(16)
                 item={'id':oid.hex(),'path':path,'kind':kind,'size':str(st.st_size if kind=='file' else 0),
                       'mtime_ns':str(st.st_mtime_ns) if hasattr(st,'st_mtime_ns') else None,
-                      'mode':stat.S_IMODE(st.st_mode) & 0o7777,'chunks':[]}
+                      'mode':stat.S_IMODE(st.st_mode) & 0o777,'chunks':[]}
                 if kind=='file':
                     bytes_read=0
                     with _open_source_file(src, source_identity) as inp:
@@ -406,7 +406,7 @@ def _validate_manifest(m, aid, records):
         if aggregate_size > MAX_LOCAL_EXTRACT_BYTES: raise ArchiveError('archive exceeds the local 1 TiB extraction budget')
         if item['mtime_ns'] is not None and (not isinstance(item['mtime_ns'],str) or not item['mtime_ns'].isascii() or len(item['mtime_ns']) > 20 or not _signed_decimal(item['mtime_ns'])): raise ArchiveError('invalid mtime')
         mode=item['mode']
-        if mode is not None and (not isinstance(mode,int) or isinstance(mode,bool) or not 0<=mode<=4095): raise ArchiveError('invalid mode')
+        if mode is not None and (not isinstance(mode,int) or isinstance(mode,bool) or not 0<=mode<=0o777): raise ArchiveError('invalid mode')
         if not isinstance(path,str): raise ArchiveError('invalid path')
         paths.append((path,kind))
         encoded=path.encode('utf-8')
