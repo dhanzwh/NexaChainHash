@@ -23,6 +23,11 @@ def _write_record(f, header_prefix, key, kind, seq, oid, idx, codec, plain_len, 
     offset=f.tell(); f.write(rh); f.write(encrypted)
     return offset
 
+def _stat_is_reparse_point(info):
+    reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & reparse_flag)
+
+
 def _source_identity(info):
     return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
 
@@ -86,7 +91,7 @@ def _walk_inputs(sources):
             info=p.lstat()
         except FileNotFoundError:
             raise ArchiveError(f'input does not exist: {p}') from None
-        if stat.S_ISLNK(info.st_mode):
+        if _stat_is_reparse_point(info):
             raise ArchiveError('symlinks are not supported')
         root_name=p.name
         if stat.S_ISREG(info.st_mode):
@@ -101,14 +106,14 @@ def _walk_inputs(sources):
                     for d in list(dirs):
                         dp=basep/d
                         dinfo=dp.lstat()
-                        if stat.S_ISLNK(dinfo.st_mode) or not stat.S_ISDIR(dinfo.st_mode):
+                        if _stat_is_reparse_point(dinfo) or not stat.S_ISDIR(dinfo.st_mode):
                             raise ArchiveError('symlinks and special files are not supported')
                         rel=(Path(root_name)/dp.relative_to(p)).as_posix()
                         entries.append((rel,dp,'directory',_source_identity(dinfo)))
                     for name in files:
                         fp=basep/name
                         finfo=fp.lstat()
-                        if stat.S_ISLNK(finfo.st_mode) or not stat.S_ISREG(finfo.st_mode):
+                        if _stat_is_reparse_point(finfo) or not stat.S_ISREG(finfo.st_mode):
                             raise ArchiveError('special files and symlinks are not supported')
                         rel=(Path(root_name)/fp.relative_to(p)).as_posix()
                         entries.append((rel,fp,'file',_source_identity(finfo)))
@@ -493,10 +498,7 @@ def _is_reparse_point(path):
         info = os.lstat(path)
     except FileNotFoundError:
         return False
-    if stat.S_ISLNK(info.st_mode):
-        return True
-    reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
-    return bool(getattr(info, "st_file_attributes", 0) & reparse_flag)
+    return _stat_is_reparse_point(info)
 
 
 def _validate_destination_root(root):
