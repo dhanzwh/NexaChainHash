@@ -2,7 +2,7 @@
 
 All notable project changes are recorded here.
 
-## [Alpha 0.10] - 2026-12-28
+## [Alpha 0.10] - 2026-12-28\n\n### Documentation correction plan (bugfix-only)\n\nBefore the next documentation-only commit, correct the Alpha 0.10 status text: replace accidentally literal `\\n` sequences with real line breaks, rename the stale planned heading, and record the verified local test outcome plus pending hosted CI/Termux status. No implementation files will change.
 
 ### Planned: executable command-line prototype
 
