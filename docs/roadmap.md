@@ -6,7 +6,7 @@ This is the authoritative task tracker. It separates verified work from active e
 
 **Overall status:** Experimental CLI and candidate archive format. Not production-secure, not independently audited, and not frozen.
 
-**Latest completed full test evidence:** run `52326922841` (commit `3b36c06`) passed on Ubuntu and Windows. Ubuntu: 71 Python tests passed, 3 skipped. Windows: 67 passed, 7 skipped. The independent Go reference tests passed on both platforms. This run includes POSIX source/output symlink protections, source replacement tests, and Zstandard frame/window validation. Later commits adding Windows output-junction coverage, archive-creation aggregate-budget tests, and streaming directory enumeration are still pending their own completed runs.
+**Latest completed full test evidence:** run `52327242498` (commit `754dd48`) passed on Ubuntu and Windows. Ubuntu: 71 Python tests passed, 4 skipped. Windows: 68 passed, 7 skipped. The independent Go reference tests passed on both platforms. This run includes POSIX source/output symlink protections, Windows source/output junction checks, source replacement tests, and Zstandard frame/window validation. Later commits adding archive-creation aggregate-budget tests and streaming directory enumeration are still pending their own completed runs.
 - macOS: not currently in the CI matrix and not verified.
 - Android Termux: not yet tested on a real device.
 
@@ -45,12 +45,12 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 
 - [ ] Inspect the current extraction algorithm and define explicit security invariants for every directory creation and file publication step.
 - [x] Implement POSIX directory-handle traversal for extraction, source enumeration, and archive-output parent publication using no-follow operations.
-- [x] Add static Windows reparse-point detection using `lstat` file attributes, including junctions, to destination-root/ancestor and extraction-parent checks.
+- [x] Add static Windows reparse-point detection using `lstat` file attributes, including junctions, to source-tree, output-parent, destination-root/ancestor, and extraction-parent checks.
 - [ ] Investigate Windows handle-based traversal and reparse-point/junction detection. Static checks remain vulnerable to concurrent path replacement; do not assume Python `dir_fd` behavior is portable to Windows.
 - [ ] Decide whether unsupported or insufficiently safe filesystem/platform combinations should fail closed.
-- [x] Add and execute Windows CI tests for junctioned destination roots and ancestors (run `52323960603`). Expand coverage to other reparse-point types and dangling targets where feasible.
+- [x] Add and execute Windows CI tests for junctioned destination roots/ancestors, source trees, and archive-output parents (run `52327242498`). Expand coverage to other reparse-point types and dangling targets where feasible.
 - [x] Add and execute a controlled POSIX parent-replacement test proving an already-open directory handle does not redirect publication to a newly inserted symlink (assertion correction verified in run `52323860037`).
-- [x] Use same-directory temporary files and no-overwrite hard-link publication for POSIX archive output and extraction.
+- [x] Use same-directory temporary files and no-overwrite hard-link publication for POSIX archive output and extraction; tests reject symlinked output parents and leaves (run `52327242498`).
 - [ ] Review directory fsync durability, metadata restoration, crash behavior, and cleanup after failures.
 - [ ] Update threat model and CLI limitations to match demonstrated guarantees only.
 
@@ -59,6 +59,7 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 ### 2. Parser, decompression, and archive-creation review
 **Status: In progress**
 
+- [x] Enforce writer-side aggregate byte, entry-count, and DATA-record-count ceilings to match local reader limits.
 - [ ] Audit all untrusted lengths, counts, integer conversions, offsets, and arithmetic for overflow and resource-exhaustion paths.
 - [ ] Review Zstandard frame/window constraints and decompression output limits against malicious inputs.
 - [ ] Add negative tests for malformed compressed frames, decompression bombs, and resource-limit boundaries.
