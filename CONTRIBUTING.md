@@ -7,7 +7,7 @@ NXC is in an early architecture phase. Contributions should prioritize correctne
 - Read the [README](README.md).
 - Read the [architecture](docs/architecture.md).
 - Read the [threat model](docs/threat-model.md).
-- Check the [format draft](docs/format-v1-draft.md) before proposing container behavior.
+- Check the [format specification candidate](docs/format-v1-spec.md) before proposing container behavior.
 
 ## Engineering rules
 
