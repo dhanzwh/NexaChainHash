@@ -2,6 +2,21 @@
 
 All notable project changes are recorded here.
 
+## Next planned upgrade: Alpha 0.08
+
+**Planned feature: Crash-safe password rotation**
+
+- Rewrap the existing 32-byte master key under a new password and fresh KDF salt/nonce.
+- Preserve the encrypted record stream byte-for-byte; password rotation must not cryptographically re-encrypt archive contents.
+- Specify same-directory temporary-file construction, complete-file validation, flush/sync ordering, and atomic replacement where the platform guarantees it.
+- Define interruption recovery: the original remains authoritative until replacement; incomplete temporary files are never auto-promoted.
+- Require fail-safe behavior when atomic replacement or required durability guarantees are unavailable, with an explicit alternate-output path.
+- Define source locking/change detection and verification of the new wrapped master key before publication.
+- Add headless interruption/recovery tests for Windows, Linux, macOS, and Android Termux.
+
+This is a plan only. Alpha 0.08 is not implemented or released by this entry.
+
+
 ## [Alpha 0.07] - 2026-12-28
 
 ### Added

@@ -82,3 +82,18 @@ No custom cryptographic primitive is permitted.
 ## Release gate
 
 NXC must not be described as production-secure until the complete construction and implementation have passed independent review and the project has a documented security response process.
+
+
+## Next planned upgrade: Alpha 0.08
+
+**Feature: Crash-safe password rotation**
+
+- [ ] Define password rotation as master-key rewrapping, not content re-encryption.
+- [ ] Specify a same-directory temporary archive and byte-for-byte preservation of the encrypted record stream.
+- [ ] Define validation, flush/sync, atomic replacement, and directory durability requirements.
+- [ ] Define interruption recovery and safe handling of abandoned temporary files.
+- [ ] Define source locking and concurrent-change detection.
+- [ ] Define safe fallback behavior when platform atomic-replacement guarantees are unavailable.
+- [ ] Add headless CLI test requirements for interruption and recovery across Windows, Linux, macOS, and Android Termux.
+
+**Exit gate:** The original archive must remain usable if rotation is interrupted before publication. A completed rotation must produce an archive whose new password unwraps the same master key and whose encrypted record stream is byte-for-byte unchanged. No implementation or platform guarantee may be claimed without tests on that platform.
