@@ -27,6 +27,57 @@ def _source_identity(info):
     return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
 
 
+def _walk_posix_directory(root_name, root_path, entries):
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    try:
+        root_fd = os.open(root_path, flags)
+    except OSError as exc:
+        raise ArchiveError(f"unable to open source directory safely: {root_path}") from exc
+    try:
+        root_info = os.fstat(root_fd)
+        path_info = root_path.lstat()
+        if not stat.S_ISDIR(root_info.st_mode) or _source_identity(root_info) != _source_identity(path_info):
+            raise ArchiveError(f"input changed during archive enumeration: {root_path}")
+        entries.append((root_name, root_path, "directory", _source_identity(root_info)))
+
+        def visit(directory_fd, relative):
+            try:
+                with os.scandir(directory_fd) as scan:
+                    names = [entry.name for entry in scan]
+            except OSError as exc:
+                raise ArchiveError(f"unable to enumerate source directory: {relative}") from exc
+            for name in names:
+                try:
+                    info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+                except OSError as exc:
+                    raise ArchiveError(f"source changed during archive enumeration: {relative / name}") from exc
+                child_relative = relative / name
+                child_path = root_path / child_relative
+                archive_path = (Path(root_name) / child_relative).as_posix()
+                identity = _source_identity(info)
+                if stat.S_ISDIR(info.st_mode):
+                    try:
+                        child_fd = os.open(name, flags, dir_fd=directory_fd)
+                    except OSError as exc:
+                        raise ArchiveError(f"source directory changed during archive enumeration: {child_path}") from exc
+                    try:
+                        opened = os.fstat(child_fd)
+                        if _source_identity(opened) != identity:
+                            raise ArchiveError(f"source directory changed during archive enumeration: {child_path}")
+                        entries.append((archive_path, child_path, "directory", identity))
+                        visit(child_fd, child_relative)
+                    finally:
+                        os.close(child_fd)
+                elif stat.S_ISREG(info.st_mode):
+                    entries.append((archive_path, child_path, "file", identity))
+                else:
+                    raise ArchiveError("special files and symlinks are not supported")
+
+        visit(root_fd, Path())
+    finally:
+        os.close(root_fd)
+
+
 def _walk_inputs(sources):
     entries=[]; seen=set()
     for source in sources:
@@ -41,23 +92,26 @@ def _walk_inputs(sources):
         if stat.S_ISREG(info.st_mode):
             entries.append((root_name,p,'file',_source_identity(info)))
         elif stat.S_ISDIR(info.st_mode):
-            entries.append((root_name,p,'directory',_source_identity(info)))
-            for base, dirs, files in os.walk(p, topdown=True, followlinks=False):
-                basep=Path(base)
-                for d in list(dirs):
-                    dp=basep/d
-                    dinfo=dp.lstat()
-                    if stat.S_ISLNK(dinfo.st_mode) or not stat.S_ISDIR(dinfo.st_mode):
-                        raise ArchiveError('symlinks and special files are not supported')
-                    rel=(Path(root_name)/dp.relative_to(p)).as_posix()
-                    entries.append((rel,dp,'directory',_source_identity(dinfo)))
-                for name in files:
-                    fp=basep/name
-                    finfo=fp.lstat()
-                    if stat.S_ISLNK(finfo.st_mode) or not stat.S_ISREG(finfo.st_mode):
-                        raise ArchiveError('special files and symlinks are not supported')
-                    rel=(Path(root_name)/fp.relative_to(p)).as_posix()
-                    entries.append((rel,fp,'file',_source_identity(finfo)))
+            if os.name == "posix":
+                _walk_posix_directory(root_name, p, entries)
+            else:
+                entries.append((root_name,p,'directory',_source_identity(info)))
+                for base, dirs, files in os.walk(p, topdown=True, followlinks=False):
+                    basep=Path(base)
+                    for d in list(dirs):
+                        dp=basep/d
+                        dinfo=dp.lstat()
+                        if stat.S_ISLNK(dinfo.st_mode) or not stat.S_ISDIR(dinfo.st_mode):
+                            raise ArchiveError('symlinks and special files are not supported')
+                        rel=(Path(root_name)/dp.relative_to(p)).as_posix()
+                        entries.append((rel,dp,'directory',_source_identity(dinfo)))
+                    for name in files:
+                        fp=basep/name
+                        finfo=fp.lstat()
+                        if stat.S_ISLNK(finfo.st_mode) or not stat.S_ISREG(finfo.st_mode):
+                            raise ArchiveError('special files and symlinks are not supported')
+                        rel=(Path(root_name)/fp.relative_to(p)).as_posix()
+                        entries.append((rel,fp,'file',_source_identity(finfo)))
         else:
             raise ArchiveError('only regular files and directories are supported')
     for path,_,kind,_ in entries:
