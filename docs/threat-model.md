@@ -66,7 +66,7 @@ Padding can reduce some size leakage but cannot eliminate all side channels. Pad
 
 All untrusted lengths, offsets, counts, identifiers, KDF parameters, compression parameters, and allocation requests must be validated before use.
 
-KDF resource ceilings must be checked before running Argon2id. Decompression must enforce configurable output and resource limits. Parsers must not trust unauthenticated offsets or sizes as safe allocation instructions.
+KDF resource ceilings must be checked before running Argon2id. Decompression must enforce configurable output and resource limits. Parsers must not trust unauthenticated offsets or sizes as safe allocation instructions. The implementation also caps aggregate DATA plaintext and ciphertext payload bytes during record scanning before any full verification or extraction pass.
 
 ## 8. Security invariants
 
