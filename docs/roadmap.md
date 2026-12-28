@@ -6,7 +6,7 @@ This is the authoritative task tracker. It separates verified work from active e
 
 **Overall status:** Experimental CLI and candidate archive format. Not production-secure, not independently audited, and not frozen.
 
-**Latest completed CI evidence:** extraction-security commit `95c884d` (run `52323960603`) passed on Ubuntu and Windows. Ubuntu: 54 Python tests passed, 2 skipped. Windows: 55 passed, 1 skipped. The independent Go reference tests passed on both platforms. The parent-swap assertion correction in `bdfaa65` also passed on both platforms (run `52323860037`). New Zstandard negative tests and later documentation/CI commits are still pending their own completed runs.
+**Latest completed full test evidence:** run `52326922841` (commit `3b36c06`) passed on Ubuntu and Windows. Ubuntu: 71 Python tests passed, 3 skipped. Windows: 67 passed, 7 skipped. The independent Go reference tests passed on both platforms. This run includes POSIX source/output symlink protections, source replacement tests, and Zstandard frame/window validation. Later commits adding Windows output-junction coverage, archive-creation aggregate-budget tests, and streaming directory enumeration are still pending their own completed runs.
 - macOS: not currently in the CI matrix and not verified.
 - Android Termux: not yet tested on a real device.
 
@@ -34,7 +34,7 @@ This is the authoritative task tracker. It separates verified work from active e
 - [x] Reject symlinked ancestors of a destination that does not yet exist.
 - [x] Verify these regression tests on Ubuntu and Windows CI (run 52318954674).
 
-POSIX extraction now uses directory descriptors with no-follow traversal and a controlled parent-swap regression test. This narrows pathname-redirection exposure but does not establish race-free extraction against every concurrent actor. The non-POSIX/Windows fallback still uses path-based operations; Windows reparse-point checks are preflight checks and remain vulnerable to concurrent replacement.
+POSIX extraction and archive output publication now use directory descriptors with no-follow traversal; archive creation also enumerates source directories through handles and opens source files without following symlinks. These changes narrow pathname-redirection exposure but do not establish a complete race-free sandbox or immutable source snapshot. Windows remains path-based, with static reparse-point checks that are vulnerable to concurrent replacement.
 
 ## Active work queue
 
@@ -44,13 +44,14 @@ POSIX extraction now uses directory descriptors with no-follow traversal and a c
 Goal: define and implement a defensible cross-platform extraction boundary without claiming guarantees the platform APIs cannot provide.
 
 - [ ] Inspect the current extraction algorithm and define explicit security invariants for every directory creation and file publication step.
-- [ ] Prototype Linux directory-handle traversal using supported no-follow primitives (for example, directory file descriptors and `openat`-style operations).
+- [x] Implement POSIX directory-handle traversal for extraction, source enumeration, and archive-output parent publication using no-follow operations.
 - [x] Add static Windows reparse-point detection using `lstat` file attributes, including junctions, to destination-root/ancestor and extraction-parent checks.
 - [ ] Investigate Windows handle-based traversal and reparse-point/junction detection. Static checks remain vulnerable to concurrent path replacement; do not assume Python `dir_fd` behavior is portable to Windows.
 - [ ] Decide whether unsupported or insufficiently safe filesystem/platform combinations should fail closed.
 - [x] Add and execute Windows CI tests for junctioned destination roots and ancestors (run `52323960603`). Expand coverage to other reparse-point types and dangling targets where feasible.
 - [x] Add and execute a controlled POSIX parent-replacement test proving an already-open directory handle does not redirect publication to a newly inserted symlink (assertion correction verified in run `52323860037`).
-- [ ] Review hard-link publication, metadata restoration, crash behavior, and cleanup after failures.
+- [x] Use same-directory temporary files and no-overwrite hard-link publication for POSIX archive output and extraction.
+- [ ] Review directory fsync durability, metadata restoration, crash behavior, and cleanup after failures.
 - [ ] Update threat model and CLI limitations to match demonstrated guarantees only.
 
 **Exit criteria:** no-follow behavior and failure modes are documented per platform; tests demonstrate the claimed boundary; unresolved races remain explicitly out of scope.
@@ -68,7 +69,8 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 - [x] Replace path-based source enumeration with POSIX directory-handle traversal using no-follow opens and identity checks when descending into child directories. Regression coverage includes a controlled directory-to-symlink swap.
 - [ ] Review Windows source enumeration and file opening for equivalent handle-relative protections; current checks detect static reparse points but remain path-based.
 - [ ] Review residual source-tree races, Windows concurrent replacement, special files, and directory mutation semantics.
-- [ ] Ensure failure cleanup removes temporary files and never leaves a partially published archive.
+- [x] Clean up operation-owned temporary archive files on ordinary exception paths and publish POSIX archive output through the opened parent directory handle.
+- [ ] Review crash/power-loss cleanup and the Windows path-based publication fallback.
 - [ ] Review secret lifetime, exception paths, and best-effort cleanup without claiming guaranteed memory erasure.
 
 **Exit criteria:** audit findings are tracked, high-risk cases have regression tests, and resource limits are explicit and exercised.

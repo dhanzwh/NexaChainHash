@@ -43,7 +43,7 @@ The initial design does not claim to defend against:
 - Weak or reused passwords.
 - Destruction or denial of access to the archive.
 - A concurrent hostile process that can modify the extraction destination tree while extraction is running. POSIX directory-handle traversal reduces pathname-redirection exposure but is not a complete race-free sandbox. Windows currently performs path-based checks, including static reparse-point/junction detection, and remains vulnerable to concurrent replacement.
-- A concurrent hostile process that can replace or mutate the source directory tree during archive creation. POSIX source directories are enumerated through opened directory descriptors with no-follow child opens and identity checks; regular files are subsequently opened with no-follow semantics and checked against enumeration identity. This narrows directory-component replacement races, but path-based file reopening and later filesystem mutation are not a complete snapshot guarantee. Windows source enumeration remains path-based; static reparse points are rejected, but concurrent replacement is not prevented.
+- A concurrent hostile process that can replace or mutate the source directory tree during archive creation. POSIX source directories are enumerated through opened directory descriptors with no-follow child opens and identity checks; regular files are subsequently opened with no-follow semantics and checked against enumeration identity. This narrows directory-component replacement races, but path-based file reopening and later filesystem mutation are not a complete snapshot guarantee. Windows source enumeration remains path-based; static reparse points are rejected, but concurrent replacement is not prevented. POSIX archive output publication is anchored to an opened parent directory handle; Windows output-parent checks remain preflight-only.
 - Traffic analysis or all inference from archive size and access patterns.
 
 ## 5. Offline password attacks
@@ -76,7 +76,7 @@ KDF resource ceilings must be checked before running Argon2id. Decompression mus
 6. Unknown or unsupported cryptographic suites fail closed.
 7. KDF parameters are bounded before expensive work.
 8. Extraction does not publish partial output as a successful file.
-9. POSIX extraction anchors traversal to opened directory descriptors and rejects symlink components, but this is not a complete race-free guarantee against all concurrent filesystem interference. Windows reparse-point detection is preflight-only and does not prevent a concurrent replacement.
+9. POSIX extraction, source-directory enumeration, and archive-output publication use opened directory descriptors and no-follow operations where available, but these are not a complete race-free guarantee against every concurrent filesystem interference. Windows reparse-point detection is preflight-only and does not prevent a concurrent replacement.
 10. Secret keys and password material are not written to logs.
 11. The project makes no “unbreakable” or government-proof security claim.
 
