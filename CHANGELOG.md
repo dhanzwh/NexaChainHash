@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Security and implementation
+- Hardened POSIX source-tree enumeration, archive-output publication, and extraction with directory-handle-relative operations and no-follow opens.
+- Added source identity checks covering device, inode, size, mode, modification time, and POSIX change time; reject source replacement and mutation detected during reads.
+- Added static Windows reparse-point and junction checks for source trees, archive-output parents, and extraction destinations. Windows remains path-based and is not race-free against concurrent replacement.
+- Enforced local ceilings of 262,144 DATA records, 250,000 manifest entries, 512 MiB Argon2 memory, and 1 TiB aggregate plaintext and DATA payload bytes.
+- Restricted archived permissions to ordinary 0777 bits; setuid, setgid, and sticky bits are rejected and never restored.
+- Made compressed DATA payloads strictly smaller than plaintext and tightened Zstandard frame/window validation.
+- Clarified per-file extraction atomicity: a file is published only after its chunks authenticate, but earlier files are not rolled back if a later file fails.
+
+### Tests and CI
+- Added source/output parent-swap, source replacement, source mutation, metadata-change, junction, resource-limit, special-mode, Zstandard, and per-file extraction regression tests.
+- Added Atheris smoke fuzzing for framing/manifest validation and bounded Zstandard decoding. Ubuntu CI runs each target for 10 seconds and retains generated corpora as 30-day artifacts.
+- Current full test evidence: Ubuntu 81 passed / 4 skipped; Windows 75 passed / 10 skipped (run [52331530751](https://github.com/dhanzwh/NexaChainHash/actions/runs/52331530751)). Subsequent Zstandard profile refinements are awaiting their own completed run.
+- macOS and Android Termux are not currently verified by CI or a device run.
+
 Historical milestone notes are retained here for traceability. The active task tracker is [the roadmap](docs/roadmap.md); no new Alpha milestone labels are being created.
 
 ## [Alpha 0.10] - 2026-12-28
@@ -74,16 +91,16 @@ The pre-implementation scope and exact file list were recorded in the preceding 
 - No independent test-vector reproduction or complete MANIFEST/FOOTER fixture yet.
 - No verified cross-platform secret-memory erasure guarantee.
 
-## Next planned upgrade: Alpha 0.11
+## Next planned work
 
-**Planned feature: Independent test-vector reproduction and complete archive fixture**
+**Independent test-vector reproduction and complete archive fixture**
 
 - Independently reproduce Argon2id, HKDF-SHA-512, XChaCha20-Poly1305, header-wrapping, and DATA-record fixtures using independent implementations.
 - Add a complete canonical MANIFEST and FOOTER archive fixture with exact offsets, sequences, and record counts.
 - Add negative vectors for malformed canonical JSON, tampering, truncation, record-order errors, and footer inconsistencies.
 - Document reproducible fixture-generation commands and exact dependency versions.
 
-This is a plan only. Alpha 0.11 is not implemented or released by this entry.
+This work remains planned. The archive format is still an experimental candidate and is not frozen.
 
 ## [Alpha 0.07] - 2026-12-28
 
