@@ -650,3 +650,37 @@ def test_extract_is_atomic_per_file_not_per_archive(tmp_path, sample):
     )
     # The file whose authentication failed is never published.
     assert not (destination / "source" / "sub" / "large.bin").exists()
+
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX directory-handle output publication")
+def test_create_rejects_output_parent_swap_after_open(tmp_path, monkeypatch):
+    import nxc.archive as archive_module
+
+    source = tmp_path / "input.txt"
+    source.write_text("archive source payload", encoding="utf-8")
+    output_parent = tmp_path / "output-parent"
+    output_parent.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    moved_parent = tmp_path / "detached-output"
+    output = output_parent / "archive.nxc"
+
+    original_compress = archive_module.zstd_codec.compress
+    swapped = False
+
+    def swap_parent_during_write(data, level=3):
+        nonlocal swapped
+        if not swapped:
+            output_parent.rename(moved_parent)
+            os.symlink(outside, output_parent, target_is_directory=True)
+            swapped = True
+        return original_compress(data, level)
+
+    monkeypatch.setattr(archive_module.zstd_codec, "compress", swap_parent_during_write)
+    with pytest.raises(ArchiveError, match="output parent changed during archive creation"):
+        create_archive(output, [source], PASSWORD, kdf_profile=(65536, 2, 1))
+
+    assert swapped
+    assert not (moved_parent / "archive.nxc").exists()
+    assert list(outside.iterdir()) == []
