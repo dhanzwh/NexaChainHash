@@ -462,6 +462,7 @@ def test_create_rejects_regular_source_replacement_after_enumeration(tmp_path, m
     assert not archive.exists()
 
 
+@pytest.mark.skipif(os.name != "posix", reason="POSIX open-file mutation check")
 def test_create_rejects_source_modified_while_being_read(tmp_path, monkeypatch):
     import nxc.archive as archive_module
 
