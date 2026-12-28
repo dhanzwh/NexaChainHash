@@ -35,3 +35,13 @@ All notable project changes are recorded here.
 - No compression implementation.
 - No GPU backend.
 - No stable binary compatibility or production security claim.
+
+
+## Alpha 0.02 review update - 2026-12-28
+
+- Added deterministic Argon2id v1.3, HKDF-SHA-512, and XChaCha20-Poly1305 primitive fixtures.
+- Added a byte-exact 140-byte header and wrapped-master-key fixture.
+- Added a byte-exact authenticated DATA-record fixture, including the 76-byte record header, AAD construction, ciphertext, and tag.
+- Added negative-test requirements for tampering, malformed lengths, KDF changes, and authentication-before-decompression.
+- Aligned architecture key separation and HKDF labels with the v1 candidate specification.
+- The fixtures still require independent reproduction and a complete MANIFEST/FOOTER archive vector before format freeze.
