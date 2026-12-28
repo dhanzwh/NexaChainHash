@@ -45,7 +45,7 @@ The current implementation uses the host Python Unicode database and refuses to 
 
 - This is a first executable prototype, not a frozen or independently audited format implementation.
 - The primitive, wrapped-header, DATA-record, and complete deterministic archive fixture have been independently reproduced by the Go reference harness in Ubuntu and Windows CI. This is conformance evidence, not a security audit or format freeze.
-- The parser has a conservative local cap of 1,000,000 records, 512 MiB Argon2 memory, and 1 TiB aggregate extraction size, in addition to format limits.
+- The parser has a conservative local cap of 1,000,000 records, 512 MiB Argon2 memory, and 1 TiB aggregate extraction size, in addition to format limits. Optional Atheris targets exercise header/record/JSON parsing, authenticated-manifest schema validation, and bounded Zstandard frame decoding; these fuzz targets are not run by the standard CI matrix.
 - Native library discovery and filesystem publication behavior need testing on each target OS. Termux is not yet verified by hosted CI or a device run.
 - Secret cleanup is best-effort. Python immutable objects, native library copies, swap, crash dumps, and runtime internals prevent guaranteed RAM erasure.
 - Extraction uses same-directory temporary files and hard-link publication to avoid overwriting an existing target. Filesystems without hard-link support may reject extraction.

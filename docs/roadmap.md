@@ -61,7 +61,8 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 - [ ] Audit all untrusted lengths, counts, integer conversions, offsets, and arithmetic for overflow and resource-exhaustion paths.
 - [ ] Review Zstandard frame/window constraints and decompression output limits against malicious inputs.
 - [ ] Add negative tests for malformed compressed frames, decompression bombs, and resource-limit boundaries.
-- [ ] Expand fuzz targets to manifest, footer, record scanning, and compressed payload handling.
+- [x] Add fuzz targets for canonical manifest validation and bounded Zstandard decompression.
+- [ ] Expand fuzz targets to full record scanning and authenticated footer validation.
 - [ ] Run a recorded fuzz campaign with fixed time/budget and preserve any discovered regression corpus.
 - [x] Open enumerated regular-file sources with POSIX `O_NOFOLLOW`, verify the opened file identity against the enumeration snapshot, and reject replacement or mutation detected during reads. Regression tests cover symlink substitution, regular-file replacement, and in-place modification.
 - [x] Replace path-based source enumeration with POSIX directory-handle traversal using no-follow opens and identity checks when descending into child directories. Regression coverage includes a controlled directory-to-symlink swap.
