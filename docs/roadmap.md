@@ -26,7 +26,7 @@ This is the authoritative task tracker. It separates verified work from active e
 - [x] Reject excessive JSON nesting before recursive decoding.
 - [x] Normalize malformed Unicode/parser inputs into controlled format errors.
 - [x] Add a standalone Atheris fuzz target for header, record, and canonical JSON parsing.
-- [x] Enforce current record-count (1,000,000), manifest-entry (250,000), KDF (512 MiB), and aggregate file-data (1 TiB) resource ceilings.
+- [x] Enforce current record-count (262,144), manifest-entry (250,000), KDF (512 MiB), and aggregate plaintext/DATA-payload (1 TiB each) resource ceilings.
 
 ### Current extraction preflight checks
 - [x] Reject an existing symlink destination root, including a dangling symlink.
