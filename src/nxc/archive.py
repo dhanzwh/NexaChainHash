@@ -46,6 +46,12 @@ def _open_existing_absolute_directory(path):
         raise ArchiveError(f"output parent is missing or contains a symlink/non-directory: {exc}") from exc
 
 
+def _append_input_entry(entries, entry):
+    if len(entries) >= MAX_LOCAL_ENTRIES:
+        raise ArchiveError("local file-count limit exceeded")
+    entries.append(entry)
+
+
 def _source_identity(info):
     return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
 
@@ -61,7 +67,7 @@ def _walk_posix_directory(root_name, root_path, entries):
         path_info = root_path.lstat()
         if not stat.S_ISDIR(root_info.st_mode) or _source_identity(root_info) != _source_identity(path_info):
             raise ArchiveError(f"input changed during archive enumeration: {root_path}")
-        entries.append((root_name, root_path, "directory", _source_identity(root_info)))
+        _append_input_entry(entries, (root_name, root_path, "directory", _source_identity(root_info)))
 
         def visit(directory_fd, relative):
             try:
@@ -85,12 +91,12 @@ def _walk_posix_directory(root_name, root_path, entries):
                                 opened = os.fstat(child_fd)
                                 if _source_identity(opened) != identity:
                                     raise ArchiveError(f"source directory changed during archive enumeration: {child_path}")
-                                entries.append((archive_path, child_path, "directory", identity))
+                                _append_input_entry(entries, (archive_path, child_path, "directory", identity))
                                 visit(child_fd, child_relative)
                             finally:
                                 os.close(child_fd)
                         elif stat.S_ISREG(info.st_mode):
-                            entries.append((archive_path, child_path, "file", identity))
+                            _append_input_entry(entries, (archive_path, child_path, "file", identity))
                         else:
                             raise ArchiveError("special files and symlinks are not supported")
             except OSError as exc:
@@ -113,12 +119,12 @@ def _walk_inputs(sources):
             raise ArchiveError('symlinks are not supported')
         root_name=p.name
         if stat.S_ISREG(info.st_mode):
-            entries.append((root_name,p,'file',_source_identity(info)))
+            _append_input_entry(entries, (root_name,p,'file',_source_identity(info)))
         elif stat.S_ISDIR(info.st_mode):
             if os.name == "posix":
                 _walk_posix_directory(root_name, p, entries)
             else:
-                entries.append((root_name,p,'directory',_source_identity(info)))
+                _append_input_entry(entries, (root_name,p,'directory',_source_identity(info)))
                 for base, dirs, files in os.walk(p, topdown=True, followlinks=False):
                     basep=Path(base)
                     for d in list(dirs):
@@ -127,14 +133,14 @@ def _walk_inputs(sources):
                         if _stat_is_reparse_point(dinfo) or not stat.S_ISDIR(dinfo.st_mode):
                             raise ArchiveError('symlinks and special files are not supported')
                         rel=(Path(root_name)/dp.relative_to(p)).as_posix()
-                        entries.append((rel,dp,'directory',_source_identity(dinfo)))
+                        _append_input_entry(entries, (rel,dp,'directory',_source_identity(dinfo)))
                     for name in files:
                         fp=basep/name
                         finfo=fp.lstat()
                         if _stat_is_reparse_point(finfo) or not stat.S_ISREG(finfo.st_mode):
                             raise ArchiveError('special files and symlinks are not supported')
                         rel=(Path(root_name)/fp.relative_to(p)).as_posix()
-                        entries.append((rel,fp,'file',_source_identity(finfo)))
+                        _append_input_entry(entries, (rel,fp,'file',_source_identity(finfo)))
         else:
             raise ArchiveError('only regular files and directories are supported')
     for path,_,kind,_ in entries:
