@@ -556,3 +556,29 @@ def test_create_rejects_junction_inside_source_tree(tmp_path):
         create_archive(tmp_path / "junction-source.nxc", [source], PASSWORD,
                        kdf_profile=(65536, 2, 1))
     assert not (tmp_path / "junction-source.nxc").exists()
+
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX directory-handle output publication")
+def test_create_rejects_symlinked_output_parent(tmp_path, sample):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    linked_parent = tmp_path / "linked-output"
+    os.symlink(outside, linked_parent, target_is_directory=True)
+
+    with pytest.raises(ArchiveError, match="output parent is missing or contains a symlink"):
+        create_archive(linked_parent / "archive.nxc", [sample], PASSWORD,
+                       kdf_profile=(65536, 2, 1))
+    assert list(outside.iterdir()) == []
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX no-follow output checks")
+def test_create_refuses_symlink_at_output_leaf(tmp_path, sample):
+    outside = tmp_path / "outside.nxc"
+    outside.write_bytes(b"preserve this file")
+    output = tmp_path / "archive.nxc"
+    os.symlink(outside, output)
+
+    with pytest.raises(ArchiveError, match="output already exists"):
+        create_archive(output, [sample], PASSWORD, kdf_profile=(65536, 2, 1))
+    assert outside.read_bytes() == b"preserve this file"
