@@ -684,6 +684,7 @@ def test_create_rejects_output_parent_swap_after_open(tmp_path, monkeypatch):
 
     assert swapped
     assert not (moved_parent / "archive.nxc").exists()
+    assert list(moved_parent.glob(".nxc-*.tmp")) == []
     assert list(outside.iterdir()) == []
 
 
