@@ -2,8 +2,7 @@
 
 **NexaChainHash** is the working name of a cross-platform encrypted archive format using the `.nxc` extension.
 
-> **Version:** Alpha 0.10 executable prototype  
-> **Status:** Experimental CLI implementation against an unfrozen v1 candidate  
+> **Development status:** Experimental executable CLI prototype against an unfrozen v1 candidate  
 > **Security status:** Not independently audited. Do not use for real secrets or irreplaceable data.
 
 NXC combines chunk-based compression with password-based authenticated encryption. The current CLI is headless and CPU-only. GPU acceleration is not implemented.
