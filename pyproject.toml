@@ -5,7 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "nxc-archive"
 version = "0.10.0a1"
-description = "Experimental encrypted NXC archive command-line prototype"
+description = "Experimental password-encrypted archive format and command-line prototype"
+readme = "README.md"
+keywords = ["encrypted-archive", "cryptography", "zstandard", "command-line"]
 requires-python = ">=3.13"
 dependencies = ["argon2-cffi==25.1.0"]
 classifiers = [
@@ -16,6 +18,11 @@ classifiers = [
   "Topic :: Security :: Cryptography",
   "Topic :: System :: Archiving :: Compression",
 ]
+
+[project.urls]
+Homepage = "https://github.com/dhanzwh/NexaChainHash"
+Repository = "https://github.com/dhanzwh/NexaChainHash"
+Issues = "https://github.com/dhanzwh/NexaChainHash/issues"
 
 [project.scripts]
 nxc = "nxc.cli:main"
