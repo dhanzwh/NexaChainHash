@@ -6,9 +6,9 @@ All notable project changes are recorded here.
 
 ### Planned: executable command-line prototype
 
-This entry records the intended scope before implementation. It is a plan, not a claim that the program already exists.
+The pre-implementation scope was recorded in the preceding planning commit. The implementation is now present in the repository.
 
-**Files planned for the implementation commit:**
+**Files included in the implementation commit:**
 - `pyproject.toml`: package metadata, supported Python baseline, pinned runtime dependencies, and the `nxc` console entry point.
 - `src/nxc/__init__.py` and `src/nxc/cli.py`: command dispatch, no-echo per-operation password prompts, and user-facing errors.
 - `src/nxc/format.py`: bounded v1 header/record serialization and parsing, key derivation, AEAD operations, manifest/footer validation, and safe archive scanning.
@@ -17,7 +17,7 @@ This entry records the intended scope before implementation. It is a plan, not a
 - `.github/workflows/ci.yml`: automated command-line test workflow on supported hosted operating systems.
 - `README.md`, `docs/cli.md`, and `docs/roadmap.md`: installation, command reference, prototype limitations, and milestone status.\n\n**Implementation-plan addendum (recorded before the implementation commit):**\n- `docs/format-v1-spec.md`: remove the stale Alpha 0.08 password-change sentence that contradicts Alpha 0.09's explicit deferral of password rotation.\n- `docs/architecture.md`: align the overview with the actual Alpha 0.10 CLI and current compression scope.\n- `.gitignore`: exclude Python bytecode, test caches, build output, and local virtual environments.\n- `pyproject.toml`: require Python 3.13+, the first supported baseline that supplies the pinned Unicode 15.1.0 database in the tested runtime.\n\nThis addendum expands the exact implementation file list to include the documentation consistency fix and runtime baseline discovered during implementation review.
 
-**Implementation constraints:**
+**Implementation completed:**\n- Added the `nxc` Python console program with `create`, `list`, `verify`, and `extract` commands.\n- Added Argon2id, HKDF-SHA-512, XChaCha20-Poly1305, and bounded Zstandard/stored chunk processing.\n- Added authenticated manifest/footer scanning, per-operation no-echo password prompts, path validation, and temporary-file extraction without implicit overwrite.\n- Added automated tests, platform CI configuration, CLI documentation, and Python cache exclusions.\n\n**Implementation constraints:**
 - Use established dependencies for Argon2id, XChaCha20-Poly1305, and Zstandard. Do not implement cryptographic primitives.
 - Require password entry separately for every archive-access operation. Do not accept password command-line arguments or persist credentials.
 - Authenticate records before decompression and validate the manifest/footer before extraction.

@@ -1,0 +1,297 @@
+from __future__ import annotations
+import os, secrets, stat, tempfile
+from pathlib import Path
+from .crypto import argon2id, hkdf_sha512, aead_encrypt, aead_decrypt
+from .format import (HEADER_SIZE, RECORD_SIZE, TAG_SIZE, MAX_CHUNK, MAX_PAYLOAD, MAX_MANIFEST,
+                     FormatError, pack_header, unpack_header, pack_record, unpack_record,
+                     canonical_json, parse_canonical_json, validate_path_set, normalize_password)
+from . import zstd_codec
+
+KDF_MEMORY=262144; KDF_PASSES=3; KDF_LANES=4; CHUNK_SIZE=4*1024*1024
+MAX_LOCAL_EXTRACT_BYTES=1 << 40
+
+class ArchiveError(Exception): pass
+
+def _keys(master, aid):
+    return (hkdf_sha512(master,aid,b'NXC-v1/data'), hkdf_sha512(master,aid,b'NXC-v1/manifest'), hkdf_sha512(master,aid,b'NXC-v1/footer'))
+
+def _write_record(f, header_prefix, key, kind, seq, oid, idx, codec, plain_len, payload):
+    nonce=secrets.token_bytes(24)
+    rh=pack_record(kind,seq,oid,idx,codec,plain_len,len(payload),nonce)
+    encrypted=aead_encrypt(key,nonce,payload,header_prefix+rh)
+    offset=f.tell(); f.write(rh); f.write(encrypted)
+    return offset
+
+def _walk_inputs(sources):
+    entries=[]; seen=set()
+    for source in sources:
+        p=Path(source).expanduser().absolute()
+        if not p.exists(): raise ArchiveError(f'input does not exist: {p}')
+        if p.is_symlink(): raise ArchiveError('symlinks are not supported')
+        root_name=p.name
+        if p.is_file():
+            entries.append((root_name,p,'file'))
+        elif p.is_dir():
+            entries.append((root_name,p,'directory'))
+            for base, dirs, files in os.walk(p, topdown=True, followlinks=False):
+                basep=Path(base)
+                for d in list(dirs):
+                    dp=basep/d
+                    if dp.is_symlink(): raise ArchiveError('symlinks are not supported')
+                    rel=(Path(root_name)/dp.relative_to(p)).as_posix()
+                    entries.append((rel,dp,'directory'))
+                for name in files:
+                    fp=basep/name
+                    if fp.is_symlink() or not fp.is_file(): raise ArchiveError('special files and symlinks are not supported')
+                    rel=(Path(root_name)/fp.relative_to(p)).as_posix()
+                    entries.append((rel,fp,'file'))
+        else: raise ArchiveError('only regular files and directories are supported')
+    for path,_,kind in entries:
+        if path in seen: raise ArchiveError(f'duplicate input path: {path}')
+        seen.add(path)
+    validate_path_set([(x[0],x[2]) for x in entries])
+    return sorted(entries,key=lambda x:x[0].encode('utf-8'))
+
+def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_PASSES,KDF_LANES)):
+    memory_kib, passes, lanes = kdf_profile
+    if memory_kib < 65536 or passes < 2 or not 1 <= lanes <= 16:
+        raise ArchiveError("unsafe KDF profile")
+    out=Path(output).expanduser().absolute()
+    if out.exists(): raise ArchiveError('output already exists; refusing to overwrite')
+    if not out.parent.is_dir(): raise ArchiveError('output parent directory does not exist')
+    entries=_walk_inputs(sources)
+    if not entries: raise ArchiveError('no input files')
+    pw=bytearray(normalize_password(password))
+    master=bytearray(secrets.token_bytes(32)); salt=secrets.token_bytes(16); aid=secrets.token_bytes(16); wrap_nonce=secrets.token_bytes(24)
+    fd,tmp=tempfile.mkstemp(prefix='.nxc-',suffix='.tmp',dir=out.parent)
+    try:
+        with os.fdopen(fd,'w+b') as f:
+            prefix=pack_header(memory_kib,passes,lanes,salt,aid,wrap_nonce,bytes(48))[:68]
+            kek=argon2id(bytes(pw),salt,memory_kib,passes,lanes)
+            wrapped=aead_encrypt(bytes(kek),wrap_nonce,bytes(master),prefix)
+            header=pack_header(memory_kib,passes,lanes,salt,aid,wrap_nonce,wrapped)
+            f.write(header)
+            data_key,manifest_key,footer_key=_keys(bytes(master),aid)
+            manifest_files=[]; seq=0
+            for path,src,kind in entries:
+                st=src.stat(); oid=secrets.token_bytes(16)
+                item={'id':oid.hex(),'path':path,'kind':kind,'size':str(st.st_size if kind=='file' else 0),
+                      'mtime_ns':str(st.st_mtime_ns) if hasattr(st,'st_mtime_ns') else None,
+                      'mode':stat.S_IMODE(st.st_mode) & 0o7777,'chunks':[]}
+                if kind=='file':
+                    bytes_read=0
+                    with src.open('rb') as inp:
+                        index=0
+                        while True:
+                            plain=inp.read(CHUNK_SIZE)
+                            if not plain: break
+                            bytes_read += len(plain)
+                            compressed=zstd_codec.compress(plain,3)
+                            if len(compressed) <= MAX_PAYLOAD and len(compressed) < len(plain):
+                                codec=1; payload=compressed
+                            else: codec=0; payload=plain
+                            offset=_write_record(f,header[:68],data_key,1,seq,oid,index,codec,len(plain),payload)
+                            item['chunks'].append({'sequence':str(seq),'index':index,'offset':str(offset),'plain_length':str(len(plain))})
+                            seq+=1; index+=1
+                    after=src.stat()
+                    if bytes_read != st.st_size or after.st_size != st.st_size or after.st_mtime_ns != st.st_mtime_ns:
+                        raise ArchiveError(f'input changed while being archived: {src}')
+                manifest_files.append(item)
+            manifest={'schema':1,'archive_id':aid.hex(),'files':manifest_files}
+            manifest_raw=canonical_json(manifest)
+            if len(manifest_raw)>MAX_MANIFEST: raise ArchiveError('manifest exceeds 64 MiB')
+            manifest_offset=_write_record(f,header[:68],manifest_key,2,seq,bytes(16),0,0,0,manifest_raw)
+            footer={'schema':1,'data_record_count':str(seq),'manifest_sequence':str(seq),
+                    'manifest_offset':str(manifest_offset),'total_record_count':str(seq+2)}
+            footer_raw=canonical_json(footer)
+            _write_record(f,header[:68],footer_key,3,seq+1,bytes(16),0,0,0,footer_raw)
+            f.flush(); os.fsync(f.fileno())
+        os.link(tmp,out); os.unlink(tmp)
+        return out
+    except Exception:
+        try: os.unlink(tmp)
+        except OSError: pass
+        raise
+    finally:
+        for secret in (pw,master):
+            for i in range(len(secret)): secret[i]=0
+        if 'kek' in locals():
+            for i in range(len(kek)): kek[i]=0
+
+def _scan(path, password: str):
+    f=open(path,'rb')
+    try:
+        raw=f.read(HEADER_SIZE); h=unpack_header(raw)
+        pw=bytearray(normalize_password(password)); kek=argon2id(bytes(pw),h['salt'],h['memory'],h['passes'],h['lanes'])
+        try: master=bytearray(aead_decrypt(bytes(kek),h['nonce'],h['wrapped'],h['prefix']))
+        except Exception as e: raise ArchiveError('incorrect password or damaged archive') from e
+        finally:
+            for i in range(len(kek)): kek[i]=0
+            for i in range(len(pw)): pw[i]=0
+        data_key,manifest_key,footer_key=_keys(bytes(master),h['archive_id'])
+        for i in range(len(master)): master[i]=0
+        records=[]; expected=0; manifest_rec=None; footer_rec=None; nonces={1:set(),2:set(),3:set()}
+        while True:
+            offset=f.tell(); rh=f.read(RECORD_SIZE)
+            if not rh: break
+            if len(rh)!=RECORD_SIZE: raise ArchiveError('truncated record header')
+            rec=unpack_record(rh,offset,f.tell())
+            if rec.sequence != expected: raise ArchiveError('non-contiguous record sequence')
+            expected+=1
+            if rec.nonce in nonces[rec.kind]: raise ArchiveError('duplicate nonce under record key')
+            nonces[rec.kind].add(rec.nonce)
+            if len(nonces[rec.kind]) > 1_000_000: raise ArchiveError('local record-count limit exceeded')
+            if rec.kind==1:
+                if manifest_rec or footer_rec: raise ArchiveError('DATA record after metadata')
+                records.append(rec)
+            elif rec.kind==2:
+                if manifest_rec or footer_rec: raise ArchiveError('duplicate or misplaced MANIFEST')
+                manifest_rec=rec
+            else:
+                if not manifest_rec or footer_rec: raise ArchiveError('FOOTER must immediately follow MANIFEST')
+                footer_rec=rec
+            f.seek(rec.payload_length+TAG_SIZE,1)
+            if f.tell()>os.fstat(f.fileno()).st_size: raise ArchiveError('truncated record payload')
+            if rec.kind==3 and f.tell()!=os.fstat(f.fileno()).st_size: raise ArchiveError('trailing bytes after FOOTER')
+        if not manifest_rec or not footer_rec: raise ArchiveError('archive is incomplete: MANIFEST or FOOTER missing')
+        if footer_rec.sequence != len(records)+1 or manifest_rec.sequence != len(records): raise ArchiveError('metadata sequence mismatch')
+        def decrypt_record(rec,key):
+            f.seek(rec.payload_offset); encrypted=f.read(rec.payload_length+TAG_SIZE)
+            if len(encrypted)!=rec.payload_length+TAG_SIZE: raise ArchiveError('truncated encrypted record')
+            try: return aead_decrypt(key,rec.nonce,encrypted,h['prefix']+rec.raw_header)
+            except Exception as e: raise ArchiveError('incorrect password or damaged archive') from e
+        manifest_raw=decrypt_record(manifest_rec,manifest_key)
+        footer_raw=decrypt_record(footer_rec,footer_key)
+        manifest=parse_canonical_json(manifest_raw); footer=parse_canonical_json(footer_raw)
+        _validate_manifest(manifest,h['archive_id'],records)
+        expected_footer={'schema':1,'data_record_count':str(len(records)),'manifest_sequence':str(len(records)),
+                         'manifest_offset':str(manifest_rec.offset),'total_record_count':str(len(records)+2)}
+        if not isinstance(footer,dict) or set(footer)!=set(expected_footer) or type(footer.get('schema')) is not int or footer != expected_footer:
+            raise ArchiveError('FOOTER fields do not match scanned archive')
+        return f,h,manifest,records,data_key
+    except Exception:
+        f.close(); raise
+
+def _validate_manifest(m, aid, records):
+    if not isinstance(m,dict) or set(m)!={'schema','archive_id','files'} or type(m['schema']) is not int or m['schema'] != 1 or m['archive_id'] != aid.hex() or not isinstance(m['files'],list):
+        raise ArchiveError('invalid MANIFEST schema')
+    if len(m['files'])>1_000_000: raise ArchiveError('file-count limit exceeded')
+    paths=[]; ids=set(); referenced=set(); record_by_seq={r.sequence:r for r in records}
+    prev=None; aggregate_size=0
+    for item in m['files']:
+        if not isinstance(item,dict) or set(item)!={'id','path','kind','size','mtime_ns','mode','chunks'}: raise ArchiveError('invalid file entry schema')
+        oid=item['id']; path=item['path']; kind=item['kind']; chunks=item['chunks']
+        if not isinstance(oid,str) or len(oid)!=32 or oid.lower()!=oid: raise ArchiveError('invalid file ID')
+        try: ob=bytes.fromhex(oid)
+        except ValueError as e: raise ArchiveError('invalid file ID') from e
+        if len(ob)!=16 or ob==bytes(16) or ob in ids: raise ArchiveError('duplicate or zero file ID')
+        ids.add(ob)
+        if kind not in ('file','directory') or not isinstance(chunks,list): raise ArchiveError('invalid file kind or chunks')
+        if not isinstance(item['size'],str) or not item['size'].isascii() or not item['size'].isdigit() or (len(item['size'])>1 and item['size'][0]=='0'): raise ArchiveError('invalid file size')
+        size=int(item['size'])
+        if size>2**64-1: raise ArchiveError('file size overflow')
+        aggregate_size += size
+        if aggregate_size > MAX_LOCAL_EXTRACT_BYTES: raise ArchiveError('archive exceeds the local 1 TiB extraction budget')
+        if item['mtime_ns'] is not None and (not isinstance(item['mtime_ns'],str) or not item['mtime_ns'].isascii() or not _signed_decimal(item['mtime_ns'])): raise ArchiveError('invalid mtime')
+        mode=item['mode']
+        if mode is not None and (not isinstance(mode,int) or isinstance(mode,bool) or not 0<=mode<=4095): raise ArchiveError('invalid mode')
+        if not isinstance(path,str): raise ArchiveError('invalid path')
+        paths.append((path,kind))
+        encoded=path.encode('utf-8')
+        if prev is not None and encoded<=prev: raise ArchiveError('manifest paths are not bytewise sorted')
+        prev=encoded
+        if kind=='directory' and (size!=0 or chunks): raise ArchiveError('directory must have zero size and no chunks')
+        if kind=='file' and ((size==0 and chunks) or (size>0 and not chunks)): raise ArchiveError('empty/non-empty file chunk mismatch')
+        total=0
+        for ix,ch in enumerate(chunks):
+            if not isinstance(ch,dict) or set(ch)!={'sequence','index','offset','plain_length'}: raise ArchiveError('invalid chunk descriptor')
+            for field in ('sequence','offset','plain_length'):
+                if not isinstance(ch[field],str) or not ch[field].isascii() or not ch[field].isdigit() or (len(ch[field])>1 and ch[field][0]=='0'): raise ArchiveError('invalid chunk decimal field')
+            seq=int(ch['sequence']); offset=int(ch['offset']); plen=int(ch['plain_length'])
+            if seq>2**64-1 or offset>2**64-1: raise ArchiveError('chunk sequence or offset overflow')
+            if ch['index'] != ix or isinstance(ch['index'],bool) or not 0<=ch['index']<=0xffffffff or not 1<=plen<=MAX_CHUNK: raise ArchiveError('invalid chunk index or length')
+            rec=record_by_seq.get(seq)
+            if rec is None or rec.offset!=offset or rec.object_id!=ob or rec.chunk_index!=ix or rec.plain_length!=plen: raise ArchiveError('chunk descriptor does not match DATA record')
+            if seq in referenced: raise ArchiveError('DATA record referenced more than once')
+            referenced.add(seq); total+=plen
+            if total>2**64-1: raise ArchiveError('file size overflow')
+        if total!=size: raise ArchiveError('chunk lengths do not equal file size')
+    try: validate_path_set(paths)
+    except FormatError as e: raise ArchiveError(str(e)) from e
+    if referenced != set(record_by_seq): raise ArchiveError('unreferenced DATA record')
+
+def _signed_decimal(s):
+    if s=='0': return True
+    if s.startswith('-'): return len(s)>1 and s[1]!='0' and s[1:].isdigit() and -(2**63)<=int(s)<=2**63-1
+    return s.isdigit() and s[0]!='0' and int(s)<=2**63-1
+
+def inspect_archive(path,password: str,verify_data=False):
+    f,h,m,records,data_key=_scan(path,password)
+    try:
+        if verify_data:
+            for rec in records: _read_data(f,h,rec,data_key)
+        return m
+    finally: f.close()
+
+def _read_data(f,h,rec,key):
+    f.seek(rec.payload_offset); enc=f.read(rec.payload_length+TAG_SIZE)
+    if len(enc)!=rec.payload_length+TAG_SIZE: raise ArchiveError('truncated DATA payload')
+    try: compressed=aead_decrypt(key,rec.nonce,enc,h['prefix']+rec.raw_header)
+    except Exception as e: raise ArchiveError('incorrect password or damaged archive') from e
+    if rec.compression==0:
+        if len(compressed)!=rec.plain_length: raise ArchiveError('stored chunk length mismatch')
+        return compressed
+    try: return zstd_codec.decompress(compressed,rec.plain_length)
+    except Exception as e: raise ArchiveError(f'invalid Zstandard chunk: {e}') from e
+
+def extract_archive(path,destination,password: str):
+    f,h,m,records,data_key=_scan(path,password)
+    root=Path(destination).expanduser().absolute()
+    try:
+        if root.exists() and (root.is_symlink() or not root.is_dir()): raise ArchiveError('extraction destination must be a real directory')
+        root.mkdir(parents=True,exist_ok=True)
+        for item in m['files']:
+            target=root.joinpath(*item['path'].split('/'))
+            if target.exists() or target.is_symlink(): raise ArchiveError(f'refusing to overwrite existing path: {item["path"]}')
+            parent=target.parent
+            while parent!=root and root in parent.parents:
+                if parent.exists() and (parent.is_symlink() or not parent.is_dir()): raise ArchiveError('unsafe extraction parent')
+                parent=parent.parent
+        for item in m['files']:
+            target=root.joinpath(*item['path'].split('/'))
+            if item['kind']=='directory':
+                _safe_mkdirs(root,target)
+                continue
+            _safe_mkdirs(root,target.parent)
+            fd,tmp=tempfile.mkstemp(prefix='.nxc-extract-',dir=target.parent)
+            try:
+                with os.fdopen(fd,'wb') as out:
+                    for ch in item['chunks']:
+                        rec=records[int(ch['sequence'])]
+                        out.write(_read_data(f,h,rec,data_key))
+                    out.flush(); os.fsync(out.fileno())
+                os.link(tmp,target); os.unlink(tmp)
+                if item['mode'] is not None: os.chmod(target,item['mode'] & 0o777)
+            except Exception:
+                try: os.unlink(tmp)
+                except OSError: pass
+                raise
+        for item in sorted((x for x in m['files'] if x['kind']=='directory'), key=lambda x:x['path'].count('/'), reverse=True):
+            target=root.joinpath(*item['path'].split('/'))
+            if item['mode'] is not None: os.chmod(target,item['mode'] & 0o777)
+            if item['mtime_ns'] is not None:
+                ns=int(item['mtime_ns']); os.utime(target,ns=(ns,ns))
+        for item in m['files']:
+            if item['kind']=='file' and item['mtime_ns'] is not None:
+                target=root.joinpath(*item['path'].split('/')); ns=int(item['mtime_ns']); os.utime(target,ns=(ns,ns))
+        return root
+    finally: f.close()
+
+def _safe_mkdirs(root,target):
+    rel=target.relative_to(root)
+    cur=root
+    for part in rel.parts:
+        cur=cur/part
+        try: cur.mkdir()
+        except FileExistsError:
+            if cur.is_symlink() or not cur.is_dir(): raise ArchiveError('unsafe existing extraction path')

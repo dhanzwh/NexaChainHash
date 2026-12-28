@@ -110,17 +110,17 @@ NXC must not be described as production-secure until the complete construction a
 
 ## Alpha 0.10: Executable command-line prototype
 
-- [ ] Add a Python package with a portable `nxc` command-line entry point and pinned dependencies.\n- [ ] Add `.gitignore` rules for Python caches, build artifacts, and local environments.\n- [ ] Align the architecture and format specification text with the Alpha 0.09 password policy and Alpha 0.10 implementation scope.
-- [ ] Implement archive creation with per-file chunking, stored/Zstandard compression, fresh keys/nonces, and authenticated record writing.
-- [ ] Implement bounded archive scanning, password unlock, authenticated manifest/footer validation, and integrity verification.
-- [ ] Implement archive listing only after successful authentication.
-- [ ] Implement safe extraction with traversal/collision checks, temporary files, and no implicit overwrite.
-- [ ] Require no-echo password entry for each operation; never accept password command-line arguments or persist secrets.
-- [ ] Add headless tests for round-trip behavior, wrong passwords, tampering, truncation, malformed metadata, and unsafe paths.
-- [ ] Add CI for supported hosted operating systems and report actual results without claiming untested platforms.
-- [ ] Document installation, commands, dependencies, known specification gaps, and experimental status.
+- [x] Add a Python package with a portable `nxc` command-line entry point and pinned dependencies.\n- [x] Add `.gitignore` rules for Python caches, build artifacts, and local environments.\n- [x] Align the architecture and format specification text with the Alpha 0.09 password policy and Alpha 0.10 implementation scope.
+- [x] Implement archive creation with per-file chunking, stored/Zstandard compression, fresh keys/nonces, and authenticated record writing.
+- [x] Implement bounded archive scanning, password unlock, authenticated manifest/footer validation, and integrity verification.
+- [x] Implement archive listing only after successful authentication.
+- [x] Implement safe extraction with traversal/collision checks, temporary files, and no implicit overwrite.
+- [x] Require no-echo password entry for each operation; never accept password command-line arguments or persist secrets.
+- [x] Add headless tests for round-trip behavior, wrong passwords, tampering, truncation, malformed metadata, and unsafe paths.
+- [x] Add CI for Ubuntu, macOS, and Windows; hosted results remain pending.
+- [x] Document installation, commands, dependencies, known specification gaps, and experimental status.
 
-**Exit gate:** The CLI creates, inspects/verifies, and extracts test archives; available-environment tests pass; CI is configured. The implementation remains experimental pending independent vector reproduction and platform validation.
+**Exit gate:** Met for the available Linux environment: 10 tests passed, and a normal-profile CLI smoke round trip passed. Ubuntu/macOS/Windows CI is configured but not yet reported. Android Termux remains untested. The implementation remains experimental pending independent vector reproduction and platform validation.
 
 ## Alpha 0.11: Independent test-vector reproduction and complete archive fixture
 

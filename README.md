@@ -1,52 +1,62 @@
 # NXC
 
-**NexaChainHash** is the working name of a cross-platform archive and compression format using the .nxc extension.
+**NexaChainHash** is the working name of a cross-platform encrypted archive format using the `.nxc` extension.
 
-> **Version:** Alpha 0.09  
-> **Status:** Normative format candidate under review  
-> **Security status:** Experimental design. Not suitable for protecting real secrets.
+> **Version:** Alpha 0.10 executable prototype  
+> **Status:** Experimental CLI implementation against an unfrozen v1 candidate  
+> **Security status:** Not independently audited. Do not use for real secrets or irreplaceable data.
 
-NXC aims to provide a portable archive format with authenticated encryption, protected archive metadata, configurable compression, and optional hardware acceleration. CPU-only operation is mandatory; GPU acceleration is optional.
+NXC combines chunk-based compression with password-based authenticated encryption. The current CLI is headless and CPU-only. GPU acceleration is not implemented.
 
 ## Project goals
 
-- Cross-platform archive creation, inspection, and extraction.
-- Password-based protection using a reviewed password KDF.
-- Authenticated encryption of file data and sensitive archive metadata.
-- Chunk-based processing for bounded memory use and random access.
-- Compression separated from encryption.
-- CPU fallback on every supported platform.
-- Versioned format design with explicit compatibility rules.
-- Security-first engineering, testing, and independent review.
+- Cross-platform archive creation, inspection, verification, and extraction.
+- Argon2id password derivation, HKDF-SHA-512 key separation, and XChaCha20-Poly1305 authenticated encryption.
+- Encrypted filenames, hierarchy, sizes, timestamps, attributes, and chunk mappings.
+- Bounded chunk processing and authenticate-before-decompress behavior.
+- Explicit password entry for every separate archive operation.
+- Command-line testing across Windows, Linux, macOS, and Android Termux.
 
 ## Current design
 
-| Area | Current proposal |
+| Area | Candidate |
 |---|---|
-| Password model | One password per archive |
-| Password KDF | Argon2id |
-| Initial KDF profile candidate | 256 MiB, 3 passes, 4 lanes |
-| Master key | Random 256-bit key |
+| Password KDF | Argon2id, 256 MiB, 3 passes, 4 lanes |
+| Master key | Fresh random 256-bit key per archive |
 | Key derivation | HKDF-SHA-512 |
 | Authenticated encryption | XChaCha20-Poly1305 |
-| Nonce | 192-bit CSPRNG-generated nonce per encrypted record |
-| Compression | Zstandard candidate default; LZMA2 deferred |
-| GPU | Optional compression acceleration only |
-| CPU fallback | Required |
+| Record nonce | Fresh 192-bit CSPRNG nonce |
+| Compression | Zstandard frame or stored chunk |
+| Chunk target | 4 MiB; 16 MiB maximum uncompressed |
+| GPU | Not implemented; CPU-only path |
 
-These are design choices and candidates, not proof of security. The binary format remains under review and may change.
+These are candidate design choices, not proof of security. The binary format is not frozen.
 
-## Project status
+## Alpha 0.10 implementation
 
-Alpha 0.01 established the repository and initial threat model. Alpha 0.03 is performing specification verification. Alpha 0.07 pinned Unicode 15.1.0 normalization and case folding, and defined conservative cross-platform path, filename, collision, and length rules. Alpha 0.09 defines per-operation password entry: each separate archive operation requires the user to enter the password again, and NXC must not persist or automatically reuse it. Password rotation is not a required v1 feature. Record authentication binds the complete fixed-header prefix and record header. These rules remain subject to independent review and conformance testing.
+The repository now contains an experimental Python CLI:
 
-There is **no production-ready archive writer, reader, encryption implementation, or compatibility guarantee**. Password rotation is outside the current v1 feature scope. Passwords and derived keys are not stored persistently by the format or application. Do not use this project to store sensitive data.
+- `nxc create`: create an encrypted archive.
+- `nxc list`: authenticate and list protected metadata.
+- `nxc verify`: authenticate metadata and every DATA chunk.
+- `nxc extract`: safely extract authenticated files without implicit overwrite.
+
+See [CLI installation and usage](docs/cli.md). The CLI prompts without echo for each operation and does not accept passwords through command-line arguments or save credentials. Python 3.13+ with Unicode 15.1.0 data, `argon2-cffi` 25.1.0, and native libsodium/libzstd libraries are required.
+
+The initial automated test suite passes in the development Linux environment. A GitHub Actions workflow is configured for Windows, Linux, and macOS, but those hosted results and Android Termux have not yet been verified. Do not infer platform support from the workflow configuration alone.
+
+## Security and compatibility status
+
+The implementation is experimental. Existing cryptographic fixtures have not yet been independently reproduced, and a complete byte-exact MANIFEST/FOOTER archive fixture remains pending. The parser and writer have not received independent security review or broad fuzzing. Native-library behavior and filesystem publication semantics require platform testing.
+
+Do not use this alpha build to protect sensitive data. No implementation can protect plaintext or keys from a sufficiently privileged attacker controlling the device while unlocked. Argon2id increases the cost of offline guessing but does not make weak passwords safe. Secret-memory cleanup is best-effort, not guaranteed.
 
 ## Documentation
 
 - [Architecture](docs/architecture.md)
 - [Threat model](docs/threat-model.md)
 - [NXC v1 format specification](docs/format-v1-spec.md)
+- [CLI installation and usage](docs/cli.md)
 - [Test-vector plan and requirements](docs/test-vectors.md)
 - [Initial deterministic test vectors](docs/test-vectors-v1.md)
 - [Historical structural draft](docs/format-v1-draft.md)
@@ -55,23 +65,15 @@ There is **no production-ready archive writer, reader, encryption implementation
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
 
-## Command-line and platform testing
-
-NXC development and conformance tests MUST be runnable without a graphical interface. The planned test workflow targets Windows (PowerShell or Command Prompt), Linux, macOS, and Android through Termux. Scripts SHOULD use portable command-line tools and document platform-specific prerequisites. A test MUST NOT be described as cross-platform until it has actually been run on the claimed platforms; unavailable platforms must be reported explicitly.
-
 ## Development principles
 
 1. Use established, reviewed cryptographic primitives. Never invent a cipher or password hash.
-2. Treat the complete construction and implementation as security-sensitive, not just the selected algorithms.
-3. Authenticate encrypted records before exposing plaintext to decompression or file output.
+2. Authenticate encrypted data before decompression or file output.
+3. Validate untrusted lengths and KDF parameters before expensive work or allocation.
 4. Fail closed on malformed, unsupported, or unauthenticated input.
-5. Enforce explicit resource limits before expensive allocation or computation.
-6. Keep format documentation, test vectors, and implementation behavior in sync.
+5. Keep tests headless and command-line driven.
+6. Report actual platform test results. Never claim cross-platform compatibility from CI configuration alone.
 7. Do not claim security properties that have not been demonstrated and independently reviewed.
-
-## Naming
-
-NXC and .nxc are working identifiers for this repository. A final public product name and trademark or namespace checks are outside this alpha milestone.
 
 ## Repository access and licensing
 

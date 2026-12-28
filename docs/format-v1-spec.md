@@ -875,7 +875,7 @@ Reject arithmetic overflow, out-of-file or overlapping record ranges, invalid of
 
 ## 13. Security and compatibility
 
-No plaintext may be consumed before successful AEAD authentication. MANIFEST must authenticate before offsets are trusted. Unknown suite/KDF/mandatory feature identifiers fail closed. No fast password verifier is stored. Password changes rewrap the master key and require a crash-safe header replacement strategy; in-place mutation is not defined in v1.0.
+No plaintext may be consumed before successful AEAD authentication. MANIFEST must authenticate before offsets are trusted. Unknown suite/KDF/mandatory feature identifiers fail closed. No fast password verifier is stored. Password changes are outside the current v1 feature scope, as defined in Section 3.2.
 
 No implementation may claim NXC is unbreakable, government-proof, or immune to all attacks. This document defines no optional extension mechanism. Future major versions must not be guessed or interpreted using v1.0 semantics.
 
