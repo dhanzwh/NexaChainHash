@@ -150,7 +150,7 @@ An implementation test suite MUST include at least these cases:
 
 ## 7. Reproducibility and review status
 
-The expected Argon2id, HKDF, and XChaCha20-Poly1305 values were generated with established reference libraries (Argon2 and libsodium's XChaCha20-Poly1305-IETF API). Before this document can be treated as a conformance suite, a second independent implementation MUST reproduce every expected value.
+The expected Argon2id value was generated with argon2-cffi 25.1.0 (Argon2 version 0x13). HKDF-SHA-512 was generated with Python's standard-library HMAC/SHA-512 primitives. XChaCha20-Poly1305 values were generated with libsodium 1.0.18 using its XChaCha20-Poly1305-IETF API. Before this document can be treated as a conformance suite, a second independent implementation MUST reproduce every expected value.
 
 These vectors cover primitive and DATA-record paths only. They do not yet define a complete archive fixture containing a canonical MANIFEST and FOOTER. That fixture is a remaining Alpha 0.02 task. A full fixture must also test JCS canonicalization, offsets, sequence/count cross-checks, final-record enforcement, and trailing-byte rejection.
 
