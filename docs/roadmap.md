@@ -74,6 +74,7 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 - [ ] Review residual source-tree races, Windows concurrent replacement, special files, and directory mutation semantics.
 - [x] Clean up operation-owned temporary archive files on ordinary exception paths and publish POSIX archive output through the opened parent directory handle.
 - [ ] Review crash/power-loss cleanup and the Windows path-based publication fallback.
+- [x] Restrict manifest permission metadata to ordinary 0777 bits; reject special permission bits and never restore setuid/setgid/sticky bits.
 - [ ] Review secret lifetime, exception paths, and best-effort cleanup without claiming guaranteed memory erasure.
 
 **Exit criteria:** audit findings are tracked, high-risk cases have regression tests, and resource limits are explicit and exercised.

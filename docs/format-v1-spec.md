@@ -174,7 +174,7 @@ Each file entry has exactly:
 - kind: file or directory.
 - size: canonical decimal string representing unsigned 64-bit logical size; zero for directories.
 - mtime_ns: nullable canonical decimal string representing signed 64-bit Unix timestamp in nanoseconds.
-- mode: nullable JSON integer in the inclusive range 0 through 4095 (octal 07777), representing portable permission and special mode bits.
+- mode: nullable JSON integer in the inclusive range 0 through 511 (octal 0777), representing permission bits only. Set-user-ID, set-group-ID, and sticky bits MUST be rejected and MUST NOT be restored.
 - chunks: array, empty for directories and empty files.
 
 Each chunk descriptor has exactly:
