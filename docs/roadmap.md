@@ -68,7 +68,7 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 - [ ] Expand fuzz targets to full record scanning and authenticated footer validation.
 - [x] Run a fixed-budget Atheris smoke campaign in Ubuntu CI (10 seconds per target); run `52328824886` completed about 130,000 parser/manifest iterations and 1.36 million Zstandard iterations without a reported crash, and retained the generated corpus as a 30-day workflow artifact.
 - [ ] Run a sustained fuzz campaign (hours or longer) with triaged findings and long-term regression-corpus preservation.
-- [x] Open enumerated regular-file sources with POSIX `O_NOFOLLOW`, verify the opened file identity against the enumeration snapshot, and reject replacement or mutation detected during reads. Regression tests cover symlink substitution, regular-file replacement, and in-place modification.
+- [x] Open enumerated regular-file sources with POSIX `O_NOFOLLOW`, verify the opened file identity (device, inode, size, mode, modification time, and change time) against the enumeration snapshot, and reject replacement or mutation detected during reads. Regression tests cover symlink substitution, regular-file replacement, and in-place modification.
 - [x] Replace path-based source enumeration with POSIX directory-handle traversal using no-follow opens and identity checks when descending into child directories. Regression coverage includes a controlled directory-to-symlink swap.
 - [ ] Review Windows source enumeration and file opening for equivalent handle-relative protections; current checks detect static reparse points but remain path-based.
 - [ ] Review residual source-tree races, Windows concurrent replacement, special files, and directory mutation semantics.
