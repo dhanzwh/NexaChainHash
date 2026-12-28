@@ -767,3 +767,30 @@ def test_scan_data_record_budget_caps_plaintext_and_ciphertext_totals():
     too_much_plaintext = SimpleNamespace(plain_length=MAX_LOCAL_EXTRACT_BYTES + 1, payload_length=1)
     with pytest.raises(ArchiveError, match="aggregate byte budget"):
         _accumulate_data_budget(0, 0, too_much_plaintext)
+
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX source metadata identity check")
+def test_create_rejects_source_mode_change_after_enumeration(tmp_path, monkeypatch):
+    import nxc.archive as archive_module
+
+    source = tmp_path / "mode-change.txt"
+    source.write_text("source metadata", encoding="utf-8")
+    archive = tmp_path / "mode-change.nxc"
+    original_open = archive_module._open_source_file
+    changed = False
+
+    def chmod_before_open(path, expected_identity):
+        nonlocal changed
+        if not changed:
+            path.chmod(0o600)
+            changed = True
+        return original_open(path, expected_identity)
+
+    monkeypatch.setattr(archive_module, "_open_source_file", chmod_before_open)
+    with pytest.raises(ArchiveError, match="input changed during archive creation"):
+        create_archive(archive, [source], PASSWORD, kdf_profile=(65536, 2, 1))
+
+    assert changed
+    assert not archive.exists()
+    assert list(tmp_path.glob(".nxc-*.tmp")) == []
