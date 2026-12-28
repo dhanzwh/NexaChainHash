@@ -59,7 +59,7 @@ jobs:
         run: python tests/fuzz/fuzz_format.py -max_total_time=10 -rss_limit_mb=2048 tests/fuzz/corpus
       - name: Fuzz bounded Zstandard decoding
         run: python tests/fuzz/fuzz_zstd.py -max_total_time=10 -rss_limit_mb=2048 tests/fuzz/zstd-corpus
-      - name: Upload crash corpora on failure
+      - name: Upload fuzz corpus artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
