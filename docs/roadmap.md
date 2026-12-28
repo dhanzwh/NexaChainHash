@@ -35,7 +35,17 @@ Exit criteria:
 
 ### Workstream 2: Parser and archive safety hardening
 
-**Status: Planned, follows Workstream 1**
+**Status: In progress**
+
+Purpose: make untrusted archive metadata fail closed before it can trigger oversized work, inconsistent parsing, or unsafe extraction.
+
+**Current batch plan (recorded before implementation):**
+- [ ] `src/nxc/format.py`: centralize and enforce exact KDF parameter bounds on both header writing and reading; require exact integer types for DATA chunk indices; bound decimal-string lengths before integer conversion.
+- [ ] `src/nxc/archive.py`: apply the same KDF profile limits before archive creation; reject malformed manifest numeric fields consistently and retain bounded record scanning.
+- [ ] `tests/test_archive.py`: add adversarial cases for KDF boundary values, boolean/float chunk indices, oversized decimal strings, malformed metadata, record truncation, and tampering.
+- [ ] `docs/roadmap.md`: record this batch plan now, then mark only verified work complete after implementation and tests.
+
+This batch does not claim to solve filesystem race conditions. A separate extraction-safety review will examine symlink/TOCTOU behavior and platform-specific directory-handle support.
 
 - Audit all untrusted lengths, counts, integer conversions, and offset arithmetic.
 - Enforce the format's record-count limit and conservative local resource ceilings before expensive work or allocation.
