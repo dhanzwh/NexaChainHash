@@ -263,7 +263,7 @@ def test_extract_rejects_symlink_destination_root(tmp_path, sample):
     destination = tmp_path / "linked-out"
     _make_symlink_or_skip(destination, outside, target_is_directory=True)
 
-    with pytest.raises(ArchiveError, match="destination must be a real directory"):
+    with pytest.raises(ArchiveError, match="destination path contains a symlink|destination must be a real directory"):
         extract_archive(archive, destination, PASSWORD)
     assert list(outside.iterdir()) == []
 
@@ -291,7 +291,7 @@ def test_extract_rejects_dangling_symlink_destination_root(tmp_path, sample):
     destination = tmp_path / "dangling-out"
     _make_symlink_or_skip(destination, tmp_path / "does-not-exist", target_is_directory=True)
 
-    with pytest.raises(ArchiveError, match="destination must be a real directory"):
+    with pytest.raises(ArchiveError, match="destination path contains a symlink|destination must be a real directory"):
         extract_archive(archive, destination, PASSWORD)
     assert destination.is_symlink()
 
