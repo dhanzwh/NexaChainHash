@@ -145,7 +145,7 @@ For DATA records:
 - Uncompressed length is 1 to 16 MiB (16,777,216 bytes).
 - Payload length MUST be between 1 and 17 MiB inclusive (17,825,792 bytes maximum), regardless of compression ID.
 - For stored data (ID 0), payload length MUST equal uncompressed length.
-- For Zstandard data (ID 1), the complete compressed frame MUST fit within the 17 MiB payload limit. If compression produces a larger frame, the writer MUST store the chunk uncompressed using compression ID 0.
+- For Zstandard data (ID 1), payload length MUST be strictly smaller than uncompressed length, and the complete compressed frame MUST fit within the 17 MiB payload limit. If compression does not shrink the chunk or exceeds the payload limit, the writer MUST store the chunk uncompressed using compression ID 0.
 
 For MANIFEST and FOOTER, object ID, chunk index, compression ID, and uncompressed length MUST all be zero. Payload length MUST be nonzero and within the metadata limit.
 
