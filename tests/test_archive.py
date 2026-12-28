@@ -745,3 +745,25 @@ def test_create_strips_special_permission_bits_from_manifest(tmp_path):
     manifest = inspect_archive(archive, PASSWORD)
     item = next(entry for entry in manifest["files"] if entry["kind"] == "file")
     assert item["mode"] == 0o755
+
+
+
+def test_scan_data_record_budget_caps_plaintext_and_ciphertext_totals():
+    from types import SimpleNamespace
+    from nxc.archive import _accumulate_data_budget, MAX_LOCAL_EXTRACT_BYTES
+
+    exact = SimpleNamespace(
+        plain_length=MAX_LOCAL_EXTRACT_BYTES,
+        payload_length=MAX_LOCAL_EXTRACT_BYTES,
+    )
+    assert _accumulate_data_budget(0, 0, exact) == (
+        MAX_LOCAL_EXTRACT_BYTES, MAX_LOCAL_EXTRACT_BYTES
+    )
+
+    too_much_payload = SimpleNamespace(plain_length=1, payload_length=MAX_LOCAL_EXTRACT_BYTES + 1)
+    with pytest.raises(ArchiveError, match="aggregate byte budget"):
+        _accumulate_data_budget(0, 0, too_much_payload)
+
+    too_much_plaintext = SimpleNamespace(plain_length=MAX_LOCAL_EXTRACT_BYTES + 1, payload_length=1)
+    with pytest.raises(ArchiveError, match="aggregate byte budget"):
+        _accumulate_data_budget(0, 0, too_much_plaintext)
