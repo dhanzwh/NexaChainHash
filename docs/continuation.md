@@ -4,7 +4,7 @@
 
 **Repository:** https://github.com/dhanzwh/NexaChainHash  
 **Default branch:** main  
-**Last reviewed implementation commit:** 14e3c85ea97fba3340bea3f31c37ec201c93c631  
+**Last reviewed implementation commit:** d6352a1656fd6d33d2fb907ad181f3590aa956f5  
 **Project state:** experimental Python CLI and candidate encrypted archive format; not production-secure, not independently audited, and not frozen.
 
 ## Start here next session
@@ -49,7 +49,7 @@ Important implementation locations:
 - POSIX archive output is created and published relative to an opened parent directory descriptor. It uses an exclusive no-follow temporary file and no-overwrite hard-link publication, then checks the named parent identity.
 - POSIX extraction traverses through opened directory descriptors, creates same-directory temporary files, fsyncs file contents, and publishes each file with no-overwrite hard-link semantics.
 - POSIX extraction checks at operation checkpoints that the destination-root path still identifies the directory opened at the start. A root replacement is detected, but a detached directory may still receive an in-flight file before the next check.
-- Windows source, output, and extraction handling remains path-based with static reparse-point/junction checks. Concurrent replacement remains possible. An isolated proof of concept in src/nxc/windows_fs.py opens an existing child directory relative to a retained handle and rejects reparse points; it is not integrated into archive operations.
+- Windows source, output, and extraction handling remains path-based with static reparse-point/junction checks. Concurrent replacement remains possible. An isolated proof of concept in src/nxc/windows_fs.py opens child directories relative to retained handles, creates child directories/files, rejects reparse points, resists root-path replacement for relative operations, and publishes files with a no-overwrite same-parent NTFS hard link before marking the temp name for deletion. It is not integrated into archive operations.
 - Extraction is atomic per file, not transactional across the entire archive. Earlier files can remain if a later file fails.
 - Existing targets are not overwritten. Symlinks and special files are not restored. Ownership is not restored; only ordinary 0777 permission bits are considered.
 - POSIX directory fsync is now implemented for archive-output publication, extraction directory creation, file publication, and restored directory metadata. Extracted file data and metadata are fsynced before publication. A directory-fsync failure aborts the operation with an ArchiveError; an extraction may already have published earlier files, so inspect the destination after any failed operation. This improves crash durability but is not a universal power-loss guarantee. Windows remains path-based and does not have equivalent directory-handle durability.
@@ -59,19 +59,19 @@ Current local ceilings include 512 MiB Argon2 memory, 64 MiB manifest, 250,000 e
 
 ### Tests and CI
 Last verified full code CI run:
-- [Run 52448625900](https://github.com/dhanzwh/NexaChainHash/actions/runs/52448625900), implementation commit `14e3c85`.
-- Ubuntu: **97 passed, 18 skipped**.
-- Windows: **101 passed, 14 skipped**.
+- [Run 52450652356](https://github.com/dhanzwh/NexaChainHash/actions/runs/52450652356), implementation commit `d6352a1`.
+- Ubuntu: **97 passed, 21 skipped**.
+- Windows: **104 passed, 14 skipped**.
 - Independent Go reference tests passed on both platforms; `go mod tidy` checksum drift check passed.
-- Ubuntu fuzz smoke: **160,760 framing/manifest iterations**, **170,432 full record-scanner iterations**, and **2,201,584 Zstandard iterations**, no reported crash. Each target runs for 10 seconds; the scanner target stubs KDF/AEAD and does not fuzz cryptographic implementation.
-- Fuzz corpus artifact `nxc-fuzz-corpus-52448625900` was uploaded with 30-day retention (expires 2027-01-28).
+- Ubuntu fuzz smoke: **116,472 framing/manifest iterations**, **25,300 full record-scanner iterations**, and **1,612,203 Zstandard iterations**, no reported crash. Each target runs for 10 seconds; the scanner target stubs KDF/AEAD and does not fuzz cryptographic implementation.
+- Fuzz corpus artifact `nxc-fuzz-corpus-52450652356` was uploaded with 30-day retention (expires 2027-01-28).
 - All three CI jobs passed. This is test evidence, not a security audit.
 
 Do not use those numbers as proof of security. Re-check live Actions before reporting current status.
 
 ## Next work, in priority order
 
-1. **Windows handle-relative traversal:** continue Stage A in docs/windows-filesystem-review.md. The isolated POC in src/nxc/windows_fs.py proves relative child-directory opens and reparse rejection only. Add root-path replacement, relative creation, no-overwrite rename, and handle-based cleanup tests before integrating with archive operations.
+1. **Windows handle-relative traversal:** continue Stage A in docs/windows-filesystem-review.md. The isolated POC now proves relative child-directory/file creation, reparse rejection, root-path replacement resistance, and no-overwrite same-parent hard-link publication. Next, implement a verified volume/share-root walk and complete cleanup/error-path coverage before archive integration.
 2. **Crash cleanup/recovery:** define how stale .nxc-*.tmp and .nxc-extract-*.tmp files are handled without deleting files not owned by the current operation.
 3. **Parser/decompression review:** audit all untrusted lengths, offsets, counts, integer conversions, and arithmetic. Add real-AEAD authenticated footer/record fuzz coverage; current scanner fuzz target uses deterministic cryptographic stubs.
 4. **Sustained fuzzing:** run hours-long campaigns, triage findings, minimize crashes, and preserve a durable regression corpus beyond ephemeral 30-day artifacts.

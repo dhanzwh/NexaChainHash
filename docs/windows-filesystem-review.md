@@ -1,6 +1,6 @@
 # Windows Handle-Relative Filesystem Review
 
-**Status:** isolated proof of concept exists; no Windows handle-relative implementation has been integrated into archive operations. Current Windows source, archive-output, and extraction paths remain path-based with static reparse-point checks and are vulnerable to concurrent replacement.
+**Status:** isolated proof of concept exists; no Windows handle-relative implementation has been integrated into archive operations. Current Windows source, archive-output, and extraction paths remain path-based with static reparse-point checks and are vulnerable to concurrent replacement. The isolated POC now includes relative create and same-parent hard-link publication but is not integrated.
 
 ## Why a native handle path is required
 
@@ -17,7 +17,7 @@ Microsoft documents a viable low-level handle-relative model:
 3. Use `FILE_OPEN_REPARSE_POINT` when opening each component so normal reparse-point processing is bypassed for that component. Query the returned handle using `GetFileInformationByHandleEx(FileAttributeTagInfo)`; reject any object whose attributes include `FILE_ATTRIBUTE_REPARSE_POINT`. Only a verified ordinary directory handle may become the next `RootDirectory`.
 4. Require directory objects to be opened with directory-only create options and file leaves with non-directory options. Do not pass a multi-component untrusted path in a single relative-open call.
 5. Create extraction temporary files relative to the verified parent handle. Write through the returned file handle and flush file data before publication.
-6. Publish by renaming the temporary file relative to the same parent handle using `SetFileInformationByHandle(FileRenameInfo)` and a `FILE_RENAME_INFO` whose `RootDirectory` is the parent handle and whose `ReplaceIfExists` is false. The documented behavior is to fail if the target name already exists.
+6. For same-parent publication, create a hard link with `NtSetInformationFile(FileLinkInformation)` using `ReplaceIfExists = false` and `RootDirectory = NULL` (the staged file and final link are in the same directory). Then mark the temporary name for deletion through the open handle with `SetFileInformationByHandle(FileDispositionInfo)`. `FileLinkInformation` is documented as an NTFS hard-link operation; unsupported filesystems must fail closed. A future cross-directory link would require a verified target directory handle in `RootDirectory`.
 7. Apply file metadata through the open file handle where supported. Clean up temporary files by handle, not by reconstructing an absolute path.
 
 Relevant Microsoft references:
@@ -49,8 +49,10 @@ Relevant Microsoft references:
 - [x] Run these tests on Windows CI (run 52448625900).
 - [ ] Open the initial destination from a verified volume/share root and walk every ancestor by handle.
 - [ ] Replace a pathname after opening the parent and prove relative operations remain anchored to the original handle.
-- [ ] Implement relative directory/file creation and no-overwrite rename publication.
-- [ ] Test cleanup and error translation on every failure path.
+- [x] Implement relative directory/file creation and no-overwrite same-parent hard-link publication; mark the staged name for deletion by handle.
+- [x] Verify root-path replacement does not redirect relative directory creation or file publication.
+- [ ] Test cleanup and error translation on every failure path, including hard-link failure after temp creation and disposition failure after link creation.
+- [ ] Add a policy/test matrix for NTFS versus filesystems without hard-link support.
 
 ### Stage B: extraction
 - Replace Windows path-based extraction traversal and publication with the helper.
