@@ -45,7 +45,7 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 
 - [x] Inspect the extraction algorithm and document explicit per-platform invariants for directory creation and file publication.
 - [x] Implement POSIX directory-handle traversal for extraction, source enumeration, and archive-output parent publication using no-follow operations.
-- [x] Compare the extraction destination-root path identity with the opened root directory handle at operation checkpoints; abort when a replacement is observed.
+- [ ] Compare the extraction destination-root path identity with the opened root directory handle at operation checkpoints; abort when a replacement is observed (implementation committed; awaiting CI regression evidence).
 - [x] Add static Windows reparse-point detection using `lstat` file attributes, including junctions, to source-tree, output-parent, destination-root/ancestor, and extraction-parent checks.
 - [ ] Investigate Windows handle-based traversal and reparse-point/junction detection. Static checks remain vulnerable to concurrent path replacement; do not assume Python `dir_fd` behavior is portable to Windows.
 - [ ] Decide whether unsupported or insufficiently safe filesystem/platform combinations should fail closed.

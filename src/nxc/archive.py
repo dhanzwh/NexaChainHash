@@ -496,7 +496,6 @@ def _open_absolute_directory(path):
         raise ArchiveError(f"destination path contains a symlink or non-directory: {exc}") from exc
 
 
-
 def _assert_extraction_root_identity(root, root_fd):
     """Abort when the destination path no longer names the opened root."""
     try:
@@ -508,7 +507,6 @@ def _assert_extraction_root_identity(root, root_fd):
             (path_info.st_dev, path_info.st_ino) !=
             (opened_info.st_dev, opened_info.st_ino)):
         raise ArchiveError("extraction destination changed during extraction")
-
 
 
 def _open_child_directory(parent_fd, name, create):
