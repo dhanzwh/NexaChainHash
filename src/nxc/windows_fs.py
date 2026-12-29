@@ -144,7 +144,7 @@ class DirectoryHandle:
     __slots__ = ("_handle",)
 
     def __init__(self, handle):
-        self._handle = handle
+        self._handle = handle.value if isinstance(handle, ctypes.c_void_p) else handle
 
     @property
     def value(self):
@@ -207,11 +207,10 @@ def open_child_directory(parent: DirectoryHandle, name: str) -> DirectoryHandle:
         not isinstance(name, str)
         or not name
         or name in {".", ".."}
-        or "\x00" in name
-        or "/" in name
-        or "\\" in name
+        or any(ord(char) < 32 or char in '<>:"/\\\\|?*' for char in name)
+        or name.endswith((" ", "."))
     ):
-        raise ValueError("child name must be one ordinary path component")
+        raise ValueError("child name must be one ordinary Windows path component")
 
     api = _load_api()
     encoded_length = len(name.encode("utf-16-le"))
@@ -248,8 +247,8 @@ def open_child_directory(parent: DirectoryHandle, name: str) -> DirectoryHandle:
     if child_handle.value is None:
         raise OSError(f"NtCreateFile returned no handle for child directory {name!r}")
     try:
-        _validate_directory_handle(child_handle, name)
+        _validate_directory_handle(child_handle.value, name)
     except Exception:
-        api["kernel32"].CloseHandle(child_handle)
+        api["kernel32"].CloseHandle(child_handle.value)
         raise
     return DirectoryHandle(child_handle)

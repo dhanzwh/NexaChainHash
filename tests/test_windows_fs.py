@@ -19,7 +19,11 @@ def test_open_child_directory_relative_to_parent_handle(tmp_path):
             assert opened.value
 
 
-@pytest.mark.parametrize("name", ["", ".", "..", "child/name", "child\\name", "child\x00name"])
+@pytest.mark.parametrize(
+    "name",
+    ["", ".", "..", "child/name", "child\\name", "child\x00name",
+     "child:stream", "bad?name", "trailing.", "trailing "],
+)
 def test_open_child_directory_rejects_non_component_names(tmp_path, name):
     root = tmp_path / "root"
     root.mkdir()
