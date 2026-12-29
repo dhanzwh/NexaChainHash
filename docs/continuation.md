@@ -4,7 +4,7 @@
 
 **Repository:** https://github.com/dhanzwh/NexaChainHash  
 **Default branch:** main  
-**Last reviewed head:** 5c34fdc74289fe6dd351bdb80d97977f707158d9  
+**Last reviewed implementation commit:** 5c34fdc74289fe6dd351bdb80d97977f707158d9  
 **Project state:** experimental Python CLI and candidate encrypted archive format; not production-secure, not independently audited, and not frozen.
 
 ## Start here next session
@@ -71,13 +71,12 @@ Do not use those numbers as proof of security. Re-check live Actions before repo
 
 ## Next work, in priority order
 
-1. **Verify POSIX durability changes:** CI is pending for commits d4600e1, bbd3091, and 5c34fdc. Confirm Ubuntu tests cover directory fsync ordering, metadata-before-file-fsync, and explicit fsync failure handling before marking this work complete.
-2. **Windows handle-relative traversal:** investigate native Windows handle APIs/reparse-point semantics. Python dir_fd is not a portable substitute. If robust implementation is not practical, decide and document a conservative fail-closed policy for unsafe or unsupported destinations.
-3. **Crash cleanup/recovery:** define how stale .nxc-*.tmp and .nxc-extract-*.tmp files are handled without deleting files not owned by the current operation.
-4. **Parser/decompression review:** audit all untrusted lengths, offsets, counts, integer conversions, and arithmetic; expand fuzzing to full record scanning and authenticated footer validation.
-5. **Sustained fuzzing:** run hours-long campaigns, triage findings, minimize crashes, and preserve a durable regression corpus beyond ephemeral 30-day artifacts.
-6. **Independent spec/security review:** compare every field, offset, AAD input, nonce rule, and length calculation against implementation and vectors before freezing anything.
-7. **Android Termux:** validate native-library loading and filesystem semantics on a real device when available; do not claim this from desktop CI.
+1. **Windows handle-relative traversal:** investigate native Windows handle APIs/reparse-point semantics. Python dir_fd is not a portable substitute. If robust implementation is not practical, decide and document a conservative fail-closed policy for unsafe or unsupported destinations. investigate native Windows handle APIs/reparse-point semantics. Python dir_fd is not a portable substitute. If robust implementation is not practical, decide and document a conservative fail-closed policy for unsafe or unsupported destinations.
+2. **Crash cleanup/recovery:** define how stale .nxc-*.tmp and .nxc-extract-*.tmp files are handled without deleting files not owned by the current operation.
+3. **Parser/decompression review:** audit all untrusted lengths, offsets, counts, integer conversions, and arithmetic; expand fuzzing to full record scanning and authenticated footer validation.
+4. **Sustained fuzzing:** run hours-long campaigns, triage findings, minimize crashes, and preserve a durable regression corpus beyond ephemeral 30-day artifacts.
+5. **Independent spec/security review:** compare every field, offset, AAD input, nonce rule, and length calculation against implementation and vectors before freezing anything.
+6. **Android Termux:** validate native-library loading and filesystem semantics on a real device when available; do not claim this from desktop CI.
 
 ## Development workflow constraints
 
