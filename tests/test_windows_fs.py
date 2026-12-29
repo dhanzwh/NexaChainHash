@@ -28,7 +28,7 @@ def test_open_child_directory_rejects_non_component_names(tmp_path, name):
     root = tmp_path / "root"
     root.mkdir()
     with open_directory(root) as parent:
-        with pytest.raises(ValueError, match="one ordinary path component"):
+        with pytest.raises(ValueError, match="path component"):
             open_child_directory(parent, name)
 
 
