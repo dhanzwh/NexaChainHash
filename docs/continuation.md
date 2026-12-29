@@ -4,7 +4,7 @@
 
 **Repository:** https://github.com/dhanzwh/NexaChainHash  
 **Default branch:** main  
-**Last reviewed implementation commit:** 5c34fdc74289fe6dd351bdb80d97977f707158d9  
+**Last reviewed implementation commit:** 75e5dbae13e852d644a3b7b378ce981abba60f4d  
 **Project state:** experimental Python CLI and candidate encrypted archive format; not production-secure, not independently audited, and not frozen.
 
 ## Start here next session

@@ -6,7 +6,7 @@ This is the authoritative task tracker. It separates verified work from active e
 
 **Overall status:** Experimental CLI and candidate archive format. Not production-secure, not independently audited, and not frozen.
 
-**Latest completed full test evidence:** run `52445203996` (commit `604c4c8`) passed on Ubuntu and Windows. Ubuntu: 86 Python tests passed, 4 skipped. Windows: 76 passed, 14 skipped. The independent Go reference tests passed on both platforms, and `go mod tidy` left the committed `go.mod`/`go.sum` unchanged. This run covers POSIX source/output parent-swap defenses, extraction destination-root replacement detection, directory-fsync ordering and failure handling, Windows source/output junction checks, source replacement and metadata-change tests, Zstandard frame/window validation and strict compression-size validation, writer-side aggregate input-budget checks, streamed POSIX source enumeration, source-entry memory bounds, and per-file extraction atomicity. The Ubuntu fuzz-smoke job completed 132,194 parser/manifest iterations and 1,858,356 Zstandard iterations without a reported crash; the generated corpus is retained as a 30-day artifact.
+**Latest completed full test evidence:** run `52446007194` (commit `75e5dba`) passed on Ubuntu and Windows. Ubuntu: 95 Python tests passed, 4 skipped. Windows: 85 passed, 14 skipped. The independent Go reference tests passed on both platforms, and `go mod tidy` left the committed `go.mod`/`go.sum` unchanged. This run covers POSIX source/output parent-swap defenses, extraction destination-root replacement detection, directory-fsync ordering and failure handling, strict writer-side record packing, Windows source/output junction checks, source replacement and metadata-change tests, Zstandard frame/window validation and strict compression-size validation, writer-side aggregate input-budget checks, streamed POSIX source enumeration, source-entry memory bounds, and per-file extraction atomicity. The Ubuntu fuzz-smoke job completed 207,205 parser/manifest iterations and 2,535,913 Zstandard iterations without a reported crash; the generated corpus is retained as a 30-day artifact.
 - macOS: out of scope for current development; no compatibility or support claim.
 - Android Termux: not yet tested on a real device.
 
@@ -23,6 +23,7 @@ This is the authoritative task tracker. It separates verified work from active e
 ### Parser and resource hardening
 - [x] Validate KDF parameters before expensive derivation and on header read/write.
 - [x] Enforce exact integer types for chunk indices and bound decimal-string lengths before conversion.
+- [x] Validate writer-side record fields before binary packing, reusing parser structural rules so invalid kinds, codecs, lengths, IDs, nonces, and integer representations fail with FormatError. Verified on Ubuntu and Windows in run `52446007194`.
 - [x] Reject excessive JSON nesting before recursive decoding.
 - [x] Normalize malformed Unicode/parser inputs into controlled format errors.
 - [x] Add a standalone Atheris fuzz target for header, record, and canonical JSON parsing.
