@@ -53,6 +53,7 @@ Do not use this experimental build to protect sensitive data. No implementation 
 ## Documentation
 
 - [Continuation and maintainer handoff](docs/continuation.md)
+- [Windows handle-relative filesystem design](docs/windows-filesystem-review.md)
 - [Repository agent guide](AGENTS.md)
 - [Architecture](docs/architecture.md)
 - [Threat model](docs/threat-model.md)

@@ -49,7 +49,8 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 - [x] Implement POSIX directory-handle traversal for extraction, source enumeration, and archive-output parent publication using no-follow operations.
 - [x] Compare the extraction destination-root path identity with the opened root directory handle at operation checkpoints; abort when a replacement is observed. The controlled root-swap regression passed on Ubuntu in run `52443944378`.
 - [x] Add static Windows reparse-point detection using `lstat` file attributes, including junctions, to source-tree, output-parent, destination-root/ancestor, and extraction-parent checks.
-- [ ] Investigate Windows handle-based traversal and reparse-point/junction detection. Static checks remain vulnerable to concurrent path replacement; do not assume Python `dir_fd` behavior is portable to Windows.
+- [x] Research Windows handle-relative traversal and document a candidate NtCreateFile / RootDirectory / FILE_OPEN_REPARSE_POINT / handle-relative rename design in [the Windows filesystem review](windows-filesystem-review.md). Python dir_fd is Unix-only.
+- [ ] Build and test an isolated Windows handle-relative filesystem proof of concept before migrating archive code. Static checks remain vulnerable to concurrent path replacement.
 - [ ] Decide whether unsupported or insufficiently safe filesystem/platform combinations should fail closed.
 - [x] Add and execute Windows CI tests for junctioned destination roots/ancestors, source trees, and archive-output parents (run `52327242498`). Expand coverage to other reparse-point types and dangling targets where feasible.
 - [x] Add and execute a controlled POSIX parent-replacement test proving an already-open directory handle does not redirect publication to a newly inserted symlink (assertion correction verified in run `52323860037`).

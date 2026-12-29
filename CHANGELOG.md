@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Security and implementation
+- Documented a Windows handle-relative traversal design based on Microsoft-documented NtCreateFile RootDirectory opens, reparse-point inspection, and no-overwrite handle-relative rename. This is research only; current Windows code remains path-based until a Windows CI-tested proof of concept exists.
 - Added an Atheris full-record-scanner target with deterministic KDF/AEAD stubs, exercising record sequencing, bounded seeking, manifest validation, and footer consistency without claiming cryptographic fuzz coverage.
 - Hardened header packing to reject non-bytes-like fields, invalid lengths, and binary representation errors through controlled FormatError results while accepting bytes-like inputs.
 - Added strict writer-side record packing validation. Invalid field types, binary ranges, metadata layouts, and DATA compression lengths now fail with FormatError before bytes are emitted; the writer reuses the parser's structural checks.

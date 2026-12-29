@@ -71,7 +71,7 @@ Do not use those numbers as proof of security. Re-check live Actions before repo
 
 ## Next work, in priority order
 
-1. **Windows handle-relative traversal:** investigate native Windows handle APIs/reparse-point semantics. Python dir_fd is not a portable substitute. If robust implementation is not practical, decide and document a conservative fail-closed policy for unsafe or unsupported destinations.
+1. **Windows handle-relative traversal:** read docs/windows-filesystem-review.md and build Stage A's isolated proof of concept. The candidate uses NtCreateFile RootDirectory-relative opens, FILE_OPEN_REPARSE_POINT, handle attribute/tag inspection, and no-overwrite FILE_RENAME_INFO publication. Do not migrate archive code until Windows CI proves the helper's behavior and cleanup.
 2. **Crash cleanup/recovery:** define how stale .nxc-*.tmp and .nxc-extract-*.tmp files are handled without deleting files not owned by the current operation.
 3. **Parser/decompression review:** audit all untrusted lengths, offsets, counts, integer conversions, and arithmetic. Add real-AEAD authenticated footer/record fuzz coverage; current scanner fuzz target uses deterministic cryptographic stubs.
 4. **Sustained fuzzing:** run hours-long campaigns, triage findings, minimize crashes, and preserve a durable regression corpus beyond ephemeral 30-day artifacts.
