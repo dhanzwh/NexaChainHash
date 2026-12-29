@@ -234,7 +234,7 @@ def test_publish_reports_temp_disposition_failure_after_link_created(tmp_path, m
 def test_write_flush_and_publish_staged_file_handle(tmp_path):
     root = tmp_path / "root"
     root.mkdir()
-    payload = bytes(range(256)) * 4096
+    payload = bytes(range(256)) * 8192
 
     with open_directory(root) as parent:
         with create_child_file(parent, "staged.bin") as staged:

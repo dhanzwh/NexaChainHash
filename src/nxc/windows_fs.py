@@ -17,8 +17,6 @@ _FILE_ADD_SUBDIRECTORY = 0x0004
 _FILE_TRAVERSE = 0x0020
 _DELETE_CHILD = 0x0040
 _FILE_READ_ATTRIBUTES = 0x0080
-_FILE_WRITE_DATA = 0x0002
-_FILE_WRITE_ATTRIBUTES = 0x0100
 _DELETE = 0x00010000
 _GENERIC_WRITE = 0x40000000
 _SYNCHRONIZE = 0x00100000
@@ -39,7 +37,6 @@ _FILE_SYNCHRONOUS_IO_NONALERT = 0x00000020
 _FILE_OPEN_REPARSE_POINT = 0x00200000
 _OBJ_CASE_INSENSITIVE = 0x00000040
 _FILE_ATTRIBUTE_TAG_INFO_CLASS = 9
-_FILE_RENAME_INFO_CLASS = 3
 _DIRECTORY_READ_ACCESS = (
     _FILE_LIST_DIRECTORY | _FILE_TRAVERSE | _FILE_READ_ATTRIBUTES | _SYNCHRONIZE
 )
@@ -419,6 +416,8 @@ def write_all(file_handle: FileHandle, data) -> None:
     view = memoryview(data)
     if not view.contiguous:
         view = memoryview(bytes(view))
+    else:
+        view = view.cast("B")
     api = _load_api()
     offset = 0
     while offset < len(view):
