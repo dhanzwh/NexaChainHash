@@ -154,7 +154,19 @@ def unpack_header(raw: bytes):
     return {'raw':raw,'prefix':raw[:68],'memory':memory,'passes':passes,'lanes':lanes,'salt':salt,'archive_id':aid,'nonce':nonce,'wrapped':ct+tag}
 
 def pack_record(kind, sequence, object_id, chunk_index, compression, plain_length, payload_length, nonce):
-    return RECORD.pack(kind,0,0,sequence,object_id,chunk_index,compression,0,plain_length,payload_length,nonce)
+    integer_fields = (kind, sequence, chunk_index, compression, plain_length, payload_length)
+    if any(type(value) is not int for value in integer_fields):
+        raise FormatError('record fields must be integers')
+    if not isinstance(object_id, (bytes, bytearray, memoryview)) or not isinstance(nonce, (bytes, bytearray, memoryview)):
+        raise FormatError('record object ID and nonce must be bytes-like')
+    try:
+        raw = RECORD.pack(kind, 0, 0, sequence, bytes(object_id), chunk_index,
+                          compression, 0, plain_length, payload_length, bytes(nonce))
+    except (struct.error, OverflowError, TypeError, ValueError) as exc:
+        raise FormatError('record field is outside its binary representation') from exc
+    # Keep writer-side validation identical to the parser's structural rules.
+    unpack_record(raw, 0, RECORD_SIZE)
+    return raw
 
 def unpack_record(raw: bytes, offset: int, payload_offset: int):
     if len(raw) != RECORD_SIZE: raise FormatError('truncated record header')

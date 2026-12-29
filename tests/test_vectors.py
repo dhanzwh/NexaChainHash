@@ -54,6 +54,32 @@ def test_complete_archive_fixture_is_deterministic_and_valid(tmp_path):
     assert len(fixture) == 801
 
 
+@pytest.mark.parametrize(
+    "fields",
+    [
+        (True, 0, bytes(range(1, 17)), 0, 0, 1, 1, bytes(24)),
+        (1, -1, bytes(range(1, 17)), 0, 0, 1, 1, bytes(24)),
+        (1, 0, bytes(15), 0, 0, 1, 1, bytes(24)),
+        (1, 0, bytes(range(1, 17)), -1, 0, 1, 1, bytes(24)),
+        (1, 0, bytes(range(1, 17)), 0, 2, 1, 1, bytes(24)),
+        (1, 0, bytes(range(1, 17)), 0, 1, 10, 10, bytes(24)),
+        (2, 0, bytes(16), 0, 0, 0, 0, bytes(24)),
+        (3, 0, bytes(16), 1, 0, 0, 1, bytes(24)),
+    ],
+)
+def test_pack_record_rejects_invalid_writer_fields(fields):
+    with pytest.raises(FormatError):
+        pack_record(*fields)
+
+
+def test_pack_record_accepts_valid_metadata_record():
+    raw = pack_record(2, 7, bytes(16), 0, 0, 0, 12, bytes(range(24)))
+    parsed = unpack_record(raw, 140, 216)
+    assert parsed.kind == 2
+    assert parsed.sequence == 7
+    assert parsed.payload_length == 12
+
+
 
 def test_compressed_record_payload_must_be_smaller_than_plaintext():
     nonce = bytes(range(24))
