@@ -4,7 +4,7 @@
 
 **Repository:** https://github.com/dhanzwh/NexaChainHash  
 **Default branch:** main  
-**Last reviewed implementation commit:** 8a70d14491405ad026f2c610b95015483716c901  
+**Last reviewed implementation commit:** ce591f28fad5d83746410c5ecf33609b826ea72a  
 **Project state:** experimental Python CLI and candidate encrypted archive format; not production-secure, not independently audited, and not frozen.
 
 ## Start here next session
@@ -38,7 +38,7 @@ Important implementation locations:
 - src/nxc/zstd_codec.py: bounded Zstandard handling.
 - src/nxc/cli.py: CLI interface.
 - tests/test_archive.py, tests/test_vectors.py, tests/test_zstd_codec.py: primary regression/conformance tests.
-- tests/fuzz/: Atheris parser/manifest and Zstandard fuzz targets plus seed corpora.
+- tests/fuzz/: Atheris framing/manifest, full record-scanner (KDF/AEAD stubbed), and Zstandard fuzz targets plus seed corpora.
 - reference/go/: independent Go reference implementation and complete-archive fixture verification.
 - .github/workflows/ci.yml: Ubuntu/Windows test matrix and Ubuntu fuzz-smoke job.
 
@@ -59,21 +59,21 @@ Current local ceilings include 512 MiB Argon2 memory, 64 MiB manifest, 250,000 e
 
 ### Tests and CI
 Last verified full code CI run:
-- [Run 52443944378](https://github.com/dhanzwh/NexaChainHash/actions/runs/52443944378), code commit b202a39.
-- Ubuntu: **83 passed, 4 skipped**.
-- Windows: **76 passed, 11 skipped**.
-- Independent Go reference tests passed on both platforms; go mod tidy checksum drift check passed.
-- Ubuntu fuzz smoke: **130,333 parser/manifest iterations** and **1,801,809 Zstandard iterations**, no reported crash. This is a 10-second-per-target smoke run, not sustained fuzzing.
-- Fuzz corpus artifact was uploaded with 30-day retention.
-- Documentation-only head 966eab50ad1286ba95daad0d1e82d67fb85383c9 subsequently passed CI run [52444406386](https://github.com/dhanzwh/NexaChainHash/actions/runs/52444406386). The code test counts above come from run 52443944378.
+- [Run 52447387239](https://github.com/dhanzwh/NexaChainHash/actions/runs/52447387239), implementation commits include POSIX directory durability and strict header/record writer validation, followed by the full scanner fuzz target and mutable KDF-stub correction in `ce591f2`.
+- Ubuntu: **97 passed, 4 skipped**.
+- Windows: **87 passed, 14 skipped**.
+- Independent Go reference tests passed on both platforms; `go mod tidy` checksum drift check passed.
+- Ubuntu fuzz smoke: **119,299 framing/manifest iterations**, **24,112 full record-scanner iterations**, and **1,609,519 Zstandard iterations**, no reported crash. Each target runs for 10 seconds; the scanner target stubs KDF/AEAD and does not fuzz cryptographic implementation.
+- Fuzz corpus artifact `nxc-fuzz-corpus-52447387239` was uploaded with 30-day retention (expires 2027-01-28).
+- All three CI jobs passed. This is test evidence, not a security audit.
 
 Do not use those numbers as proof of security. Re-check live Actions before reporting current status.
 
 ## Next work, in priority order
 
-1. **Windows handle-relative traversal:** investigate native Windows handle APIs/reparse-point semantics. Python dir_fd is not a portable substitute. If robust implementation is not practical, decide and document a conservative fail-closed policy for unsafe or unsupported destinations. investigate native Windows handle APIs/reparse-point semantics. Python dir_fd is not a portable substitute. If robust implementation is not practical, decide and document a conservative fail-closed policy for unsafe or unsupported destinations.
+1. **Windows handle-relative traversal:** investigate native Windows handle APIs/reparse-point semantics. Python dir_fd is not a portable substitute. If robust implementation is not practical, decide and document a conservative fail-closed policy for unsafe or unsupported destinations.
 2. **Crash cleanup/recovery:** define how stale .nxc-*.tmp and .nxc-extract-*.tmp files are handled without deleting files not owned by the current operation.
-3. **Parser/decompression review:** audit all untrusted lengths, offsets, counts, integer conversions, and arithmetic; expand fuzzing to full record scanning and authenticated footer validation.
+3. **Parser/decompression review:** audit all untrusted lengths, offsets, counts, integer conversions, and arithmetic. Add real-AEAD authenticated footer/record fuzz coverage; current scanner fuzz target uses deterministic cryptographic stubs.
 4. **Sustained fuzzing:** run hours-long campaigns, triage findings, minimize crashes, and preserve a durable regression corpus beyond ephemeral 30-day artifacts.
 5. **Independent spec/security review:** compare every field, offset, AAD input, nonce rule, and length calculation against implementation and vectors before freezing anything.
 6. **Android Termux:** validate native-library loading and filesystem semantics on a real device when available; do not claim this from desktop CI.
