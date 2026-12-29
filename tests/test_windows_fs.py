@@ -8,7 +8,7 @@ from nxc.windows_fs import (
     create_child_file,
     open_child_directory,
     open_directory,
-    rename_file_in_parent,
+    publish_file_link_in_parent,
 )
 
 
@@ -95,7 +95,7 @@ def test_create_child_directory_is_relative_to_open_parent_after_path_swap(tmp_p
     assert not (outside / "created").exists()
 
 
-def test_create_child_file_and_relative_no_overwrite_rename(tmp_path):
+def test_create_child_file_and_relative_no_overwrite_link(tmp_path):
     root = tmp_path / "root"
     root.mkdir()
     existing = root / "existing.txt"
@@ -104,12 +104,12 @@ def test_create_child_file_and_relative_no_overwrite_rename(tmp_path):
     with open_directory(root) as parent:
         with create_child_file(parent, "temporary.txt") as temporary:
             with pytest.raises(OSError):
-                rename_file_in_parent(temporary, "existing.txt")
+                publish_file_link_in_parent(temporary, "existing.txt")
             assert (root / "temporary.txt").is_file()
             assert existing.read_text(encoding="utf-8") == "keep"
 
         with create_child_file(parent, "staged.txt") as staged:
-            rename_file_in_parent(staged, "published.txt")
+            publish_file_link_in_parent(staged, "published.txt")
 
     assert (root / "published.txt").is_file()
     assert not (root / "staged.txt").exists()

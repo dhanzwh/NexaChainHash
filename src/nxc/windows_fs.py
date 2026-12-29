@@ -90,13 +90,23 @@ def _load_api():
             ("ReparseTag", ctypes.c_ulong),
         ]
 
-    class _FileRenameInfo(ctypes.Structure):
+    class _FileLinkUnion(ctypes.Union):
         _fields_ = [
             ("ReplaceIfExists", ctypes.c_ubyte),
+            ("Flags", ctypes.c_uint32),
+        ]
+
+    class _FileLinkInfo(ctypes.Structure):
+        _anonymous_ = ("LinkFlags",)
+        _fields_ = [
+            ("LinkFlags", _FileLinkUnion),
             ("RootDirectory", ctypes.c_void_p),
             ("FileNameLength", ctypes.c_uint32),
             ("FileName", ctypes.c_wchar * 1),
         ]
+
+    class _FileDispositionInfo(ctypes.Structure):
+        _fields_ = [("DeleteFile", ctypes.c_ubyte)]
 
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     ntdll = ctypes.WinDLL("ntdll")
@@ -124,6 +134,11 @@ def _load_api():
         ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32,
     ]
     ntdll.NtCreateFile.restype = ctypes.c_long
+    ntdll.NtSetInformationFile.argtypes = [
+        ctypes.c_void_p, ctypes.POINTER(_IoStatusBlock), ctypes.c_void_p,
+        ctypes.c_uint32, ctypes.c_uint32,
+    ]
+    ntdll.NtSetInformationFile.restype = ctypes.c_long
     ntdll.RtlNtStatusToDosError.argtypes = [ctypes.c_long]
     ntdll.RtlNtStatusToDosError.restype = ctypes.c_uint32
 
@@ -134,7 +149,8 @@ def _load_api():
         "ObjectAttributes": _ObjectAttributes,
         "IoStatusBlock": _IoStatusBlock,
         "FileAttributeTagInfo": _FileAttributeTagInfo,
-        "FileRenameInfo": _FileRenameInfo,
+        "FileLinkInfo": _FileLinkInfo,
+        "FileDispositionInfo": _FileDispositionInfo,
     }
     return _API
 
@@ -339,28 +355,44 @@ def create_child_file(parent: DirectoryHandle, name: str) -> FileHandle:
     return FileHandle(handle)
 
 
-def rename_file_in_parent(file_handle: FileHandle, name: str) -> None:
-    """Rename an open file within its existing parent without replacing a target."""
+def publish_file_link_in_parent(file_handle: FileHandle, name: str) -> None:
+    """Create a no-overwrite NTFS hard link beside the staged file, then delete its temp name."""
     if not isinstance(file_handle, FileHandle):
         raise TypeError("file_handle must be a FileHandle")
     _validate_component(name)
     api = _load_api()
     encoded_name = name.encode("utf-16-le")
-    info_type = api["FileRenameInfo"]
+    info_type = api["FileLinkInfo"]
     name_offset = info_type.FileName.offset
-    buffer = ctypes.create_string_buffer(name_offset + len(encoded_name))
+    buffer = ctypes.create_string_buffer(name_offset + len(encoded_name) + 2)
     info = ctypes.cast(buffer, ctypes.POINTER(info_type)).contents
     info.ReplaceIfExists = 0
-    # A simple name with a null RootDirectory is resolved in the source file's
-    # existing parent directory, keeping publication anchored to its open handle.
+    # The new link is in the same directory as the staged source file.
     info.RootDirectory = None
     info.FileNameLength = len(encoded_name)
     ctypes.memmove(ctypes.addressof(info) + name_offset, encoded_name, len(encoded_name))
-    ok = api["kernel32"].SetFileInformationByHandle(
+
+    io_status = api["IoStatusBlock"]()
+    status = api["ntdll"].NtSetInformationFile(
         file_handle.value,
-        _FILE_RENAME_INFO_CLASS,
+        ctypes.byref(io_status),
         ctypes.byref(buffer),
         ctypes.sizeof(buffer),
+        72,  # FileLinkInformation
+    )
+    if status < 0:
+        error_code = int(api["ntdll"].RtlNtStatusToDosError(status))
+        raise _win_error(f"unable to publish file link as {name!r}", error_code)
+
+    disposition = api["FileDispositionInfo"]()
+    disposition.DeleteFile = 1
+    ok = api["kernel32"].SetFileInformationByHandle(
+        file_handle.value,
+        4,  # FileDispositionInfo
+        ctypes.byref(disposition),
+        ctypes.sizeof(disposition),
     )
     if not ok:
-        raise _win_error(f"unable to rename file as {name!r}")
+        raise _win_error(
+            f"file link {name!r} was published but its temporary name could not be marked for deletion"
+        )
