@@ -207,7 +207,7 @@ def open_child_directory(parent: DirectoryHandle, name: str) -> DirectoryHandle:
         not isinstance(name, str)
         or not name
         or name in {".", ".."}
-        or any(ord(char) < 32 or char in '<>:"/\\\\|?*' for char in name)
+        or any(ord(char) < 32 or char in '<>:"/\\|?*' for char in name)
         or name.endswith((" ", "."))
     ):
         raise ValueError("child name must be one ordinary Windows path component")
