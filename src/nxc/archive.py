@@ -510,6 +510,9 @@ def _open_absolute_directory(path):
             os.close(current)
             current = child
         return current
+    except ArchiveError:
+        os.close(current)
+        raise
     except OSError as exc:
         os.close(current)
         raise ArchiveError(f"destination path contains a symlink or non-directory: {exc}") from exc
