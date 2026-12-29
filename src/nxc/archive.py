@@ -329,7 +329,7 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
             try:
                 os.unlink(out.name,dir_fd=parent_fd)
                 _fsync_directory(parent_fd, "archive output parent after failed-publication cleanup")
-            except OSError:
+            except Exception:
                 pass
         if parent_fd is not None and tmp_name is not None and tmp_created:
             try: os.unlink(tmp_name,dir_fd=parent_fd)

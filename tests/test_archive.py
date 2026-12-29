@@ -1,5 +1,6 @@
 import os
 import subprocess
+import stat
 from pathlib import Path
 import pytest
 from nxc.archive import create_archive, inspect_archive, extract_archive, ArchiveError
@@ -739,17 +740,24 @@ def test_extract_syncs_directory_entries_and_restored_metadata(tmp_path, sample,
     real_fchmod = os.fchmod
     real_utime = os.utime
 
+    def descriptor_identity(fd):
+        info = os.fstat(fd)
+        return (info.st_dev, info.st_ino), info.st_mode
+
     def recording_fsync(fd):
-        events.append(("fsync", fd, os.fstat(fd).st_mode))
+        identity, mode = descriptor_identity(fd)
+        events.append(("fsync", identity, mode))
         return real_fsync(fd)
 
     def recording_fchmod(fd, mode):
-        events.append(("fchmod", fd, os.fstat(fd).st_mode))
+        identity, file_mode = descriptor_identity(fd)
+        events.append(("fchmod", identity, file_mode))
         return real_fchmod(fd, mode)
 
     def recording_utime(path, *args, **kwargs):
         if isinstance(path, int):
-            events.append(("utime", path, os.fstat(path).st_mode))
+            identity, file_mode = descriptor_identity(path)
+            events.append(("utime", identity, file_mode))
         return real_utime(path, *args, **kwargs)
 
     monkeypatch.setattr(os, "fsync", recording_fsync)
@@ -766,15 +774,15 @@ def test_extract_syncs_directory_entries_and_restored_metadata(tmp_path, sample,
     assert directory_syncs
     # Every descriptor receiving restored mode/time metadata must be synced
     # after the final metadata operation on that same descriptor.
-    metadata_fds = {event[1] for event in events if event[0] in {"fchmod", "utime"}}
-    for fd in metadata_fds:
+    metadata_inodes = {event[1] for event in events if event[0] in {"fchmod", "utime"}}
+    for identity in metadata_inodes:
         metadata_positions = [
             index for index, event in enumerate(events)
-            if event[1] == fd and event[0] in {"fchmod", "utime"}
+            if event[1] == identity and event[0] in {"fchmod", "utime"}
         ]
         sync_positions = [
             index for index, event in enumerate(events)
-            if event[1] == fd and event[0] == "fsync"
+            if event[1] == identity and event[0] == "fsync"
         ]
         assert sync_positions and max(sync_positions) > max(metadata_positions)
 
