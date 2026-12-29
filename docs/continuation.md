@@ -4,7 +4,7 @@
 
 **Repository:** https://github.com/dhanzwh/NexaChainHash  
 **Default branch:** main  
-**Last reviewed implementation commit:** fbad7987cf3433848f88d6f2f9e975dbafb73ee5  
+**Last reviewed implementation/test commit:** 6204812432f67d3b81d9536c2960b0fbde85e9a4  
 **Project state:** experimental Python CLI and candidate encrypted archive format; not production-secure, not independently audited, and not frozen.
 
 ## Start here next session
@@ -59,19 +59,19 @@ Current local ceilings include 512 MiB Argon2 memory, 64 MiB manifest, 250,000 e
 
 ### Tests and CI
 Last verified full code CI run:
-- [Run 52451610503](https://github.com/dhanzwh/NexaChainHash/actions/runs/52451610503), implementation commit `fbad798`.
-- Ubuntu: **97 passed, 25 skipped**.
-- Windows: **108 passed, 14 skipped**.
+- [Run 52452305503](https://github.com/dhanzwh/NexaChainHash/actions/runs/52452305503), tested commit `6204812`.
+- Ubuntu: **97 passed, 28 skipped**.
+- Windows: **111 passed, 14 skipped**.
 - Independent Go reference tests passed on both platforms; `go mod tidy` checksum drift check passed.
-- Ubuntu fuzz smoke: **134,058 framing/manifest iterations**, **25,832 full record-scanner iterations**, and **1,798,863 Zstandard iterations**, no reported crash. Each target runs for 10 seconds; the scanner target stubs KDF/AEAD and does not fuzz cryptographic implementation.
-- Fuzz corpus artifact `nxc-fuzz-corpus-52451610503` was uploaded with 30-day retention (expires 2027-01-28).
+- Ubuntu fuzz smoke: **98,335 framing/manifest iterations**, **46,085 full record-scanner iterations**, and **1,306,379 Zstandard iterations**, no reported crash. Each target runs for 10 seconds; the scanner target stubs KDF/AEAD and does not fuzz cryptographic implementation.
+- Fuzz corpus artifact `nxc-fuzz-corpus-52452305503` was uploaded with 30-day retention (expires 2027-01-28).
 - All three CI jobs passed. This is test evidence, not a security audit.
 
 Do not use those numbers as proof of security. Re-check live Actions before reporting current status.
 
 ## Next work, in priority order
 
-1. **Windows handle-relative traversal:** continue Stage A in docs/windows-filesystem-review.md. The POC now walks local drive-letter paths from the volume root and passes root-swap tests. Next, add complete cleanup/error-path coverage and a filesystem compatibility matrix, then integrate extraction only after those tests pass. UNC and volume-GUID paths currently fail closed.
+1. **Windows handle-relative traversal:** continue Stage A in docs/windows-filesystem-review.md. The POC now walks local drive-letter paths from the volume root and passes root-swap tests. It also tests no-overwrite creation, hard-link collision, idempotent close, and temp-disposition failure after publication. Next, complete the filesystem compatibility matrix and remaining cleanup review before integrating extraction. UNC and volume-GUID paths currently fail closed.
 2. **Crash cleanup/recovery:** define how stale .nxc-*.tmp and .nxc-extract-*.tmp files are handled without deleting files not owned by the current operation.
 3. **Parser/decompression review:** audit all untrusted lengths, offsets, counts, integer conversions, and arithmetic. Add real-AEAD authenticated footer/record fuzz coverage; current scanner fuzz target uses deterministic cryptographic stubs.
 4. **Sustained fuzzing:** run hours-long campaigns, triage findings, minimize crashes, and preserve a durable regression corpus beyond ephemeral 30-day artifacts.
