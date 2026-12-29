@@ -140,10 +140,20 @@ def validate_kdf_params(memory_kib, passes, lanes):
 
 def pack_header(memory_kib, passes, lanes, salt, archive_id, nonce, wrapped):
     validate_kdf_params(memory_kib, passes, lanes)
-    if len(salt) != 16 or len(archive_id) != 16 or len(nonce) != 24:
-        raise FormatError('invalid header salt, archive ID, or nonce length')
-    if len(wrapped) != 48: raise FormatError('wrapped master key must be 48 bytes')
-    return HEADER.pack(MAGIC,1,0,HEADER_SIZE,0,1,1,memory_kib,passes,lanes,salt,archive_id,nonce,wrapped[:32],wrapped[32:])
+    fields = ((salt, 16), (archive_id, 16), (nonce, 24), (wrapped, 48))
+    if any(not isinstance(value, (bytes, bytearray, memoryview)) for value, _ in fields):
+        raise FormatError('header salt, archive ID, nonce, and wrapped key must be bytes-like')
+    if any(len(value) != expected for value, expected in fields):
+        raise FormatError('invalid header salt, archive ID, nonce, or wrapped key length')
+    salt, archive_id, nonce, wrapped = (bytes(value) for value, _ in fields)
+    try:
+        raw = HEADER.pack(MAGIC, 1, 0, HEADER_SIZE, 0, 1, 1,
+                          memory_kib, passes, lanes, salt, archive_id, nonce,
+                          wrapped[:32], wrapped[32:])
+    except (struct.error, OverflowError, TypeError, ValueError) as exc:
+        raise FormatError('header field is outside its binary representation') from exc
+    unpack_header(raw)
+    return raw
 
 def unpack_header(raw: bytes):
     if len(raw) != HEADER_SIZE: raise FormatError('truncated NXC header')

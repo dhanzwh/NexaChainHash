@@ -7,7 +7,7 @@ from pathlib import Path
 
 from nxc.archive import inspect_archive
 from nxc.crypto import argon2id, aead_decrypt, aead_encrypt, hkdf_sha512
-from nxc.format import FormatError, RECORD, pack_record, unpack_record
+from nxc.format import FormatError, RECORD, pack_header, pack_record, unpack_header, unpack_record
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "fixtures" / "nxc-v1-complete.bin"
@@ -52,6 +52,29 @@ def test_complete_archive_fixture_is_deterministic_and_valid(tmp_path):
     assert manifest["files"][0]["path"] == "vector.txt"
     assert manifest["files"][0]["chunks"][0]["offset"] == "140"
     assert len(fixture) == 801
+
+
+def test_pack_header_requires_bytes_like_fields_and_exact_lengths():
+    valid = (bytes(16), bytes(range(16)), bytes(range(24)), bytes(range(48)))
+    for index, invalid in (
+        (0, "s" * 16),
+        (1, bytes(15)),
+        (2, bytes(23)),
+        (3, bytes(47)),
+    ):
+        fields = list(valid)
+        fields[index] = invalid
+        with pytest.raises(FormatError):
+            pack_header(65536, 2, 1, *fields)
+
+
+def test_pack_header_accepts_bytes_like_values():
+    raw = pack_header(
+        65536, 2, 1, bytearray(16), memoryview(bytes(range(16))),
+        bytearray(range(24)), memoryview(bytes(range(48))),
+    )
+    assert len(raw) == 140
+    assert unpack_header(raw)["memory"] == 65536
 
 
 @pytest.mark.parametrize(
