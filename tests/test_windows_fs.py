@@ -154,7 +154,7 @@ def test_open_directory_tree_rejects_reparse_ancestor(tmp_path):
 
 def test_open_directory_tree_rejects_unc_paths():
     with pytest.raises(ValueError, match="local drive-letter"):
-        open_directory_tree(r"\\\\server\\share\\folder")
+        open_directory_tree(r"\\server\share\folder")
 
 
 def test_open_directory_tree_remains_anchored_after_root_path_swap(tmp_path, monkeypatch):
