@@ -7,6 +7,7 @@ rejects them after querying attributes on the returned handle.
 from __future__ import annotations
 
 import ctypes
+import ntpath
 import os
 
 
@@ -38,9 +39,11 @@ _FILE_OPEN_REPARSE_POINT = 0x00200000
 _OBJ_CASE_INSENSITIVE = 0x00000040
 _FILE_ATTRIBUTE_TAG_INFO_CLASS = 9
 _FILE_RENAME_INFO_CLASS = 3
+_DIRECTORY_READ_ACCESS = (
+    _FILE_LIST_DIRECTORY | _FILE_TRAVERSE | _FILE_READ_ATTRIBUTES | _SYNCHRONIZE
+)
 _DIRECTORY_ACCESS = (
-    _FILE_LIST_DIRECTORY | _FILE_ADD_FILE | _FILE_ADD_SUBDIRECTORY |
-    _FILE_TRAVERSE | _DELETE_CHILD | _FILE_READ_ATTRIBUTES | _SYNCHRONIZE
+    _DIRECTORY_READ_ACCESS | _FILE_ADD_FILE | _FILE_ADD_SUBDIRECTORY | _DELETE_CHILD
 )
 _SHARE_ACCESS = _FILE_SHARE_READ | _FILE_SHARE_WRITE | _FILE_SHARE_DELETE
 
@@ -234,20 +237,14 @@ class FileHandle(_OwnedHandle):
     """Owned Windows file handle with explicit close semantics."""
 
 
-def open_directory(path) -> DirectoryHandle:
-    """Open an existing directory path without following a reparse point at its leaf.
-
-    This initial-path helper is a POC convenience, not a secure walk of every
-    ancestor. Production traversal must start from a verified volume/share
-    root and open each component with open_child_directory().
-    """
+def _open_directory_path(path, desired_access: int) -> DirectoryHandle:
     api = _load_api()
     path = os.fspath(path)
     if not isinstance(path, str) or not path:
         raise ValueError("directory path must be a non-empty string")
     handle = api["kernel32"].CreateFileW(
         path,
-        _DIRECTORY_ACCESS,
+        desired_access,
         _SHARE_ACCESS,
         None,
         _OPEN_EXISTING,
@@ -263,6 +260,56 @@ def open_directory(path) -> DirectoryHandle:
         api["kernel32"].CloseHandle(handle)
         raise
     return DirectoryHandle(handle)
+
+
+def open_directory(path) -> DirectoryHandle:
+    """Open an existing directory path without following a reparse point at its leaf.
+
+    This convenience helper checks only the final component. Use
+    open_directory_tree() when every ancestor must be traversed by handle.
+    """
+    return _open_directory_path(path, _DIRECTORY_ACCESS)
+
+
+def open_directory_tree(path) -> DirectoryHandle:
+    """Walk an absolute local-drive path one component at a time from its volume root.
+
+    UNC paths and volume-GUID/device paths are deliberately rejected by this
+    first proof of concept. Intermediate handles are read/traverse-only; the
+    final directory handle is opened with child-creation rights.
+    """
+    path = os.fspath(path)
+    if not isinstance(path, str) or not path:
+        raise ValueError("directory path must be a non-empty string")
+    normalized = path.replace("/", "\\")
+    drive, tail = ntpath.splitdrive(normalized)
+    valid_drive = (
+        len(drive) == 2 and drive[1] == ":" and drive[0].isalpha()
+    ) or (
+        len(drive) == 6 and drive.startswith("\\\\?\\")
+        and drive[5] == ":" and drive[4].isalpha()
+    )
+    if not valid_drive or not tail.startswith("\\"):
+        raise ValueError("only absolute local drive-letter paths are supported")
+    components_text = tail.lstrip("\\")
+    components = components_text.split("\\") if components_text else []
+    if components and components[-1] == "":
+        components.pop()
+    if any(not component for component in components):
+        raise ValueError("directory path contains an empty component")
+
+    current = _open_directory_path(drive + "\\", _DIRECTORY_READ_ACCESS)
+    try:
+        for index, component in enumerate(components):
+            child = open_child_directory(
+                current, component, writable=(index == len(components) - 1)
+            )
+            current.close()
+            current = child
+        return current
+    except Exception:
+        current.close()
+        raise
 
 
 def _open_relative(parent: DirectoryHandle, name: str, *, desired_access: int,
@@ -316,11 +363,11 @@ def _open_relative(parent: DirectoryHandle, name: str, *, desired_access: int,
     return child_handle
 
 
-def open_child_directory(parent: DirectoryHandle, name: str) -> DirectoryHandle:
+def open_child_directory(parent: DirectoryHandle, name: str, *, writable: bool = True) -> DirectoryHandle:
     """Open one existing child directory relative to parent, rejecting reparse points."""
     handle = _open_relative(
         parent, name,
-        desired_access=_DIRECTORY_ACCESS,
+        desired_access=_DIRECTORY_ACCESS if writable else _DIRECTORY_READ_ACCESS,
         disposition=_FILE_OPEN,
         create_options=_FILE_DIRECTORY_FILE,
         file_attributes=_FILE_ATTRIBUTE_DIRECTORY,

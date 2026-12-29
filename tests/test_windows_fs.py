@@ -8,6 +8,7 @@ from nxc.windows_fs import (
     create_child_file,
     open_child_directory,
     open_directory,
+    open_directory_tree,
     publish_file_link_in_parent,
 )
 
@@ -130,3 +131,58 @@ def test_publish_file_link_stays_in_open_parent_after_path_swap(tmp_path):
     assert (detached / "published.bin").is_file()
     assert not (outside / "published.bin").exists()
     assert not (detached / "staged.bin").exists()
+
+def test_open_directory_tree_walks_from_volume_root(tmp_path):
+    nested = tmp_path / "parent" / "child"
+    nested.mkdir(parents=True)
+    with open_directory_tree(nested) as directory:
+        with create_child_file(directory, "marker.bin") as staged:
+            publish_file_link_in_parent(staged, "marker.bin")
+    assert (nested / "marker.bin").is_file()
+
+
+def test_open_directory_tree_rejects_reparse_ancestor(tmp_path):
+    target = tmp_path / "target"
+    target.mkdir()
+    link_parent = tmp_path / "link-parent"
+    link_parent.mkdir()
+    junction = link_parent / "junction"
+    _make_junction(junction, target)
+    with pytest.raises(OSError, match="reparse-point"):
+        open_directory_tree(junction / "child")
+
+
+def test_open_directory_tree_rejects_unc_paths():
+    with pytest.raises(ValueError, match="local drive-letter"):
+        open_directory_tree(r"\\\\server\\share\\folder")
+
+
+def test_open_directory_tree_remains_anchored_after_root_path_swap(tmp_path, monkeypatch):
+    import nxc.windows_fs as windows_fs
+
+    root = tmp_path / "root"
+    detached = tmp_path / "detached"
+    outside = tmp_path / "outside"
+    (root / "parent" / "child").mkdir(parents=True)
+    (outside / "parent" / "child").mkdir(parents=True)
+
+    original_open_child = windows_fs.open_child_directory
+    swapped = False
+
+    def open_and_swap(parent_handle, name, *, writable=True):
+        nonlocal swapped
+        opened = original_open_child(parent_handle, name, writable=writable)
+        if name == root.name and not swapped:
+            root.rename(detached)
+            _make_junction(root, outside)
+            swapped = True
+        return opened
+
+    monkeypatch.setattr(windows_fs, "open_child_directory", open_and_swap)
+    with open_directory_tree(root / "parent" / "child") as leaf:
+        with create_child_file(leaf, "staged.bin") as staged:
+            publish_file_link_in_parent(staged, "marker.bin")
+
+    assert swapped
+    assert (detached / "parent" / "child" / "marker.bin").is_file()
+    assert not (outside / "parent" / "child" / "marker.bin").exists()
