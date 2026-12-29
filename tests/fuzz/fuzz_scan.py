@@ -51,7 +51,7 @@ FOOTER = canonical_json({
 MAX_FUZZ_INPUT = 2 * 1024 * 1024
 
 # This target intentionally bypasses expensive cryptography, not format checks.
-archive_module.argon2id = lambda *_args: bytes(32)
+archive_module.argon2id = lambda *_args: bytearray(32)
 archive_module._keys = lambda *_args: (DATA_KEY, MANIFEST_KEY, FOOTER_KEY)
 
 
