@@ -186,3 +186,45 @@ def test_open_directory_tree_remains_anchored_after_root_path_swap(tmp_path, mon
     assert swapped
     assert (detached / "parent" / "child" / "marker.bin").is_file()
     assert not (outside / "parent" / "child" / "marker.bin").exists()
+
+def test_create_child_directory_and_file_do_not_overwrite(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    with open_directory(root) as parent:
+        with create_child_directory(parent, "child"):
+            pass
+        with pytest.raises(OSError):
+            create_child_directory(parent, "child")
+        with create_child_file(parent, "file.bin"):
+            pass
+        with pytest.raises(OSError):
+            create_child_file(parent, "file.bin")
+
+
+def test_file_handle_close_is_idempotent(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    with open_directory(root) as parent:
+        handle = create_child_file(parent, "staged.bin")
+    handle.close()
+    handle.close()
+    with pytest.raises(ValueError, match="closed"):
+        _ = handle.value
+
+
+def test_publish_reports_temp_disposition_failure_after_link_created(tmp_path, monkeypatch):
+    import nxc.windows_fs as windows_fs
+
+    root = tmp_path / "root"
+    root.mkdir()
+    with open_directory(root) as parent:
+        with create_child_file(parent, "staged.bin") as staged:
+            api = windows_fs._load_api()
+            monkeypatch.setattr(
+                api["kernel32"], "SetFileInformationByHandle",
+                lambda *_args: 0,
+            )
+            with pytest.raises(OSError, match="was published"):
+                publish_file_link_in_parent(staged, "published.bin")
+            assert (root / "published.bin").is_file()
+            assert (root / "staged.bin").is_file()
