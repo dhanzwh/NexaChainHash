@@ -20,6 +20,7 @@ _FILE_READ_ATTRIBUTES = 0x0080
 _FILE_WRITE_DATA = 0x0002
 _FILE_WRITE_ATTRIBUTES = 0x0100
 _DELETE = 0x00010000
+_GENERIC_WRITE = 0x40000000
 _SYNCHRONIZE = 0x00100000
 _FILE_SHARE_READ = 0x00000001
 _FILE_SHARE_WRITE = 0x00000002
@@ -129,6 +130,13 @@ def _load_api():
         ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32,
     ]
     kernel32.SetFileInformationByHandle.restype = ctypes.c_int
+    kernel32.WriteFile.argtypes = [
+        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32,
+        ctypes.POINTER(ctypes.c_uint32), ctypes.c_void_p,
+    ]
+    kernel32.WriteFile.restype = ctypes.c_int
+    kernel32.FlushFileBuffers.argtypes = [ctypes.c_void_p]
+    kernel32.FlushFileBuffers.restype = ctypes.c_int
 
     ntdll.NtCreateFile.argtypes = [
         ctypes.POINTER(ctypes.c_void_p), ctypes.c_uint32,
@@ -393,13 +401,50 @@ def create_child_file(parent: DirectoryHandle, name: str) -> FileHandle:
     """Create one new regular child file relative to parent; fail if it exists."""
     handle = _open_relative(
         parent, name,
-        desired_access=_FILE_WRITE_DATA | _FILE_WRITE_ATTRIBUTES | _FILE_READ_ATTRIBUTES | _DELETE | _SYNCHRONIZE,
+        desired_access=_GENERIC_WRITE | _FILE_READ_ATTRIBUTES | _DELETE | _SYNCHRONIZE,
         disposition=_FILE_CREATE,
         create_options=_FILE_NON_DIRECTORY_FILE,
         file_attributes=_FILE_ATTRIBUTE_NORMAL,
         is_directory=False,
     )
     return FileHandle(handle)
+
+
+def write_all(file_handle: FileHandle, data) -> None:
+    """Write all bytes to an open staged file handle, handling partial writes."""
+    if not isinstance(file_handle, FileHandle):
+        raise TypeError("file_handle must be a FileHandle")
+    if not isinstance(data, (bytes, bytearray, memoryview)):
+        raise TypeError("file data must be bytes-like")
+    view = memoryview(data)
+    if not view.contiguous:
+        view = memoryview(bytes(view))
+    api = _load_api()
+    offset = 0
+    while offset < len(view):
+        chunk = bytes(view[offset:offset + 1024 * 1024])
+        buffer = ctypes.create_string_buffer(chunk, len(chunk))
+        written = ctypes.c_uint32()
+        ok = api["kernel32"].WriteFile(
+            file_handle.value,
+            ctypes.cast(buffer, ctypes.c_void_p),
+            len(chunk),
+            ctypes.byref(written),
+            None,
+        )
+        if not ok:
+            raise _win_error("unable to write staged file data")
+        if written.value == 0:
+            raise OSError("WriteFile returned success without writing bytes")
+        offset += written.value
+
+
+def flush_file(file_handle: FileHandle) -> None:
+    """Flush buffered file data to the storage device; does not flush its parent directory."""
+    if not isinstance(file_handle, FileHandle):
+        raise TypeError("file_handle must be a FileHandle")
+    if not _load_api()["kernel32"].FlushFileBuffers(file_handle.value):
+        raise _win_error("unable to flush staged file data")
 
 
 def publish_file_link_in_parent(file_handle: FileHandle, name: str) -> None:

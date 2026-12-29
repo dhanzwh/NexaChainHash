@@ -6,10 +6,12 @@ import pytest
 from nxc.windows_fs import (
     create_child_directory,
     create_child_file,
+    flush_file,
     open_child_directory,
     open_directory,
     open_directory_tree,
     publish_file_link_in_parent,
+    write_all,
 )
 
 
@@ -228,3 +230,29 @@ def test_publish_reports_temp_disposition_failure_after_link_created(tmp_path, m
                 publish_file_link_in_parent(staged, "published.bin")
             assert (root / "published.bin").is_file()
             assert (root / "staged.bin").is_file()
+
+def test_write_flush_and_publish_staged_file_handle(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    payload = bytes(range(256)) * 4096
+
+    with open_directory(root) as parent:
+        with create_child_file(parent, "staged.bin") as staged:
+            write_all(staged, memoryview(payload))
+            flush_file(staged)
+            publish_file_link_in_parent(staged, "published.bin")
+
+    assert (root / "published.bin").read_bytes() == payload
+    assert not (root / "staged.bin").exists()
+
+
+def test_write_all_accepts_empty_bytes_and_rejects_non_bytes(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    with open_directory(root) as parent:
+        with create_child_file(parent, "empty.bin") as staged:
+            write_all(staged, b"")
+            with pytest.raises(TypeError, match="bytes-like"):
+                write_all(staged, "not bytes")
+            flush_file(staged)
+    assert (root / "empty.bin").read_bytes() == b""
