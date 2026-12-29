@@ -136,7 +136,7 @@ def test_open_directory_tree_walks_from_volume_root(tmp_path):
     nested = tmp_path / "parent" / "child"
     nested.mkdir(parents=True)
     with open_directory_tree(nested) as directory:
-        with create_child_file(directory, "marker.bin") as staged:
+        with create_child_file(directory, "staged.bin") as staged:
             publish_file_link_in_parent(staged, "marker.bin")
     assert (nested / "marker.bin").is_file()
 
