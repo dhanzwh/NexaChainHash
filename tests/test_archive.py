@@ -404,6 +404,45 @@ def test_extract_parent_swap_after_open_does_not_redirect_file(tmp_path, sample,
 
 
 
+@pytest.mark.skipif(os.name != "posix", reason="POSIX destination-root identity check")
+def test_extract_rejects_destination_root_replacement_during_extraction(
+    tmp_path, sample, monkeypatch
+):
+    import nxc.archive as archive_module
+
+    archive = tmp_path / "root-swap.nxc"
+    create_archive(archive, [sample], PASSWORD, kdf_profile=(65536, 2, 1))
+    destination = tmp_path / "out"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    moved_root = tmp_path / "detached-root"
+
+    original_read_data = archive_module._read_data
+    swapped = False
+
+    def replace_root_after_open(f, h, rec, key):
+        nonlocal swapped
+        if not swapped:
+            destination.rename(moved_root)
+            os.symlink(outside, destination, target_is_directory=True)
+            swapped = True
+        return original_read_data(f, h, rec, key)
+
+    monkeypatch.setattr(archive_module, "_read_data", replace_root_after_open)
+
+    with pytest.raises(ArchiveError, match="extraction destination changed"):
+        extract_archive(archive, destination, PASSWORD)
+
+    assert swapped
+    assert list(outside.iterdir()) == []
+    # The opened root handle prevents redirection, but the detached directory
+    # can still receive the in-flight file before the identity check aborts.
+    extracted = moved_root / "source" / "hello.txt"
+    assert extracted.is_file()
+    assert extracted.read_text(encoding="utf-8") == "NXC round-trip test\\n" * 1000
+
+
+
 @pytest.mark.skipif(os.name != "posix", reason="POSIX no-follow symlink substitution")
 def test_create_rejects_source_replaced_with_symlink_after_enumeration(tmp_path, monkeypatch):
     import nxc.archive as archive_module

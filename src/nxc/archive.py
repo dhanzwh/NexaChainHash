@@ -496,6 +496,21 @@ def _open_absolute_directory(path):
         raise ArchiveError(f"destination path contains a symlink or non-directory: {exc}") from exc
 
 
+
+def _assert_extraction_root_identity(root, root_fd):
+    """Abort when the destination path no longer names the opened root."""
+    try:
+        path_info = root.lstat()
+        opened_info = os.fstat(root_fd)
+    except OSError as exc:
+        raise ArchiveError("extraction destination changed during extraction") from exc
+    if (not stat.S_ISDIR(path_info.st_mode) or
+            (path_info.st_dev, path_info.st_ino) !=
+            (opened_info.st_dev, opened_info.st_ino)):
+        raise ArchiveError("extraction destination changed during extraction")
+
+
+
 def _open_child_directory(parent_fd, name, create):
     flags = _dir_open_flags()
     try:
@@ -531,6 +546,7 @@ def _open_relative_parent(root_fd, parts, create):
 def _extract_posix(f, h, manifest, records, data_key, root):
     root_fd = _open_absolute_directory(root)
     try:
+        _assert_extraction_root_identity(root, root_fd)
         # Existing parents are opened by handle; absent parents are created
         # beneath the already-open root, never by re-resolving an absolute path.
         for item in manifest["files"]:
@@ -560,6 +576,7 @@ def _extract_posix(f, h, manifest, records, data_key, root):
                         os.mkdir(leaf, mode=0o755, dir_fd=parent_fd)
                     except FileExistsError as exc:
                         raise ArchiveError(f"refusing to overwrite existing path: {item['path']}") from exc
+                    _assert_extraction_root_identity(root, root_fd)
                     continue
 
                 temp_name = f".nxc-extract-{secrets.token_hex(12)}.tmp"
@@ -586,6 +603,7 @@ def _extract_posix(f, h, manifest, records, data_key, root):
                         pass
             finally:
                 os.close(parent_fd)
+            _assert_extraction_root_identity(root, root_fd)
 
         directories = sorted(
             (item for item in manifest["files"] if item["kind"] == "directory"),
@@ -603,6 +621,8 @@ def _extract_posix(f, h, manifest, records, data_key, root):
                     os.utime(directory_fd, ns=(ns, ns))
             finally:
                 os.close(directory_fd)
+            _assert_extraction_root_identity(root, root_fd)
+        _assert_extraction_root_identity(root, root_fd)
         return root
     finally:
         os.close(root_fd)

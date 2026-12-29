@@ -7,7 +7,7 @@ This is the authoritative task tracker. It separates verified work from active e
 **Overall status:** Experimental CLI and candidate archive format. Not production-secure, not independently audited, and not frozen.
 
 **Latest completed full test evidence:** run `52334823622` (commit `0e68316`) passed on Ubuntu and Windows. Ubuntu: 82 Python tests passed, 4 skipped. Windows: 76 passed, 10 skipped. The independent Go reference tests passed on both platforms, and `go mod tidy` left the committed `go.mod`/`go.sum` unchanged. This run covers POSIX source/output parent-swap defenses, Windows source/output junction checks, source replacement and metadata-change tests, Zstandard frame/window validation and strict compression-size validation, writer-side aggregate input-budget checks, streamed POSIX source enumeration, source-entry memory bounds, and per-file extraction atomicity. The Ubuntu fuzz-smoke job completed about 150,000 parser/manifest iterations and 2 million Zstandard iterations without a reported crash; the generated corpus is retained as a 30-day artifact.
-- macOS: not currently in the CI matrix and not verified.
+- macOS: out of scope for current development; no compatibility or support claim.
 - Android Termux: not yet tested on a real device.
 
 ## Completed work
@@ -45,6 +45,7 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 
 - [x] Inspect the extraction algorithm and document explicit per-platform invariants for directory creation and file publication.
 - [x] Implement POSIX directory-handle traversal for extraction, source enumeration, and archive-output parent publication using no-follow operations.
+- [x] Compare the extraction destination-root path identity with the opened root directory handle at operation checkpoints; abort when a replacement is observed.
 - [x] Add static Windows reparse-point detection using `lstat` file attributes, including junctions, to source-tree, output-parent, destination-root/ancestor, and extraction-parent checks.
 - [ ] Investigate Windows handle-based traversal and reparse-point/junction detection. Static checks remain vulnerable to concurrent path replacement; do not assume Python `dir_fd` behavior is portable to Windows.
 - [ ] Decide whether unsupported or insufficiently safe filesystem/platform combinations should fail closed.
@@ -95,7 +96,6 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 **Status: Planned**
 
 - [ ] Run CLI create/list/verify/extract tests on Android Termux on a real device.
-- [ ] Validate native library loading and filesystem behavior on macOS before claiming macOS support.
 - [ ] Benchmark create, verify, extract, peak memory, and KDF latency on representative desktop and Android hardware.
 - [ ] Establish reproducible CPU-only performance baselines.
 - [ ] Consider SIMD or multithreaded compression only if profiling demonstrates a worthwhile improvement without weakening safety.
@@ -109,7 +109,7 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 - GPU compression: not considered until CPU baselines and a concrete use case justify it.
 - Password rewrapping/rotation: not part of the current v1 scope.
 - SIMD and multithreaded acceleration: deferred until profiling demonstrates need.
-- macOS CI: deferred for now; no macOS compatibility claim.
+- macOS: out of scope for current development; no CI, compatibility, or support claim.
 - Race-free extraction: not yet achieved. Existing path checks are not a sandbox boundary.
 
 ## Release gate

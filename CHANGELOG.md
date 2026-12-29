@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Security and implementation
+- Added POSIX extraction destination-root identity checks at operation checkpoints; extraction aborts when the root path no longer identifies the directory opened at the start.
 - Hardened POSIX source-tree enumeration, archive-output publication, and extraction with directory-handle-relative operations and no-follow opens.
 - Added source identity checks covering device, inode, size, mode, modification time, and POSIX change time; reject source replacement and mutation detected during reads.
 - Added static Windows reparse-point and junction checks for source trees, archive-output parents, and extraction destinations. Windows remains path-based and is not race-free against concurrent replacement.
@@ -12,12 +13,14 @@
 - Clarified per-file extraction atomicity: a file is published only after its chunks authenticate, but earlier files are not rolled back if a later file fails.
 
 ### Tests and CI
+- Added a controlled destination-root replacement regression test; the opened root descriptor prevents redirection and the path-identity check reports the replacement.
+- Removed macOS from the active development scope; no macOS CI, compatibility, or support claim is planned.
 - Added source/output parent-swap, source replacement, source mutation, metadata-change, junction, resource-limit, special-mode, Zstandard, and per-file extraction regression tests.
 - Added Atheris smoke fuzzing for framing/manifest validation and bounded Zstandard decoding. Ubuntu CI runs each target for 10 seconds and retains generated corpora as 30-day artifacts.
 - Updated the Go reference implementation to Go 1.26.0 and `golang.org/x/crypto` 0.62.0; pinned `golang.org/x/sys` and `x/crypto` checksums in `go.sum`.
 - Updated GitHub Actions to v7 and enabled weekly Dependabot proposals for Python, Go modules, and workflow actions.
 - Current full test evidence: Ubuntu 82 passed / 4 skipped; Windows 76 passed / 10 skipped (run [52334823622](https://github.com/dhanzwh/NexaChainHash/actions/runs/52334823622)). The independent Go reference tests and `go mod tidy` checksum-drift check passed on both platforms. The Ubuntu fuzz-smoke job completed about 150,000 parser/manifest iterations and 2 million Zstandard iterations without a reported crash; its generated corpus is retained as a 30-day artifact.
-- macOS and Android Termux are not currently verified by CI or a device run.
+- macOS is out of scope for current development. Android Termux is not currently verified by a device run.
 
 Historical milestone notes are retained here for traceability. The active task tracker is [the roadmap](docs/roadmap.md); no new Alpha milestone labels are being created.
 
