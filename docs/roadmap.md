@@ -6,7 +6,7 @@ This is the authoritative task tracker. It separates verified work from active e
 
 **Overall status:** Experimental CLI and candidate archive format. Not production-secure, not independently audited, and not frozen.
 
-**Latest completed full test evidence:** run `52334823622` (commit `0e68316`) passed on Ubuntu and Windows. Ubuntu: 82 Python tests passed, 4 skipped. Windows: 76 passed, 10 skipped. The independent Go reference tests passed on both platforms, and `go mod tidy` left the committed `go.mod`/`go.sum` unchanged. This run covers POSIX source/output parent-swap defenses, Windows source/output junction checks, source replacement and metadata-change tests, Zstandard frame/window validation and strict compression-size validation, writer-side aggregate input-budget checks, streamed POSIX source enumeration, source-entry memory bounds, and per-file extraction atomicity. The Ubuntu fuzz-smoke job completed about 150,000 parser/manifest iterations and 2 million Zstandard iterations without a reported crash; the generated corpus is retained as a 30-day artifact.
+**Latest completed full test evidence:** run `52443944378` (commit `b202a39`) passed on Ubuntu and Windows. Ubuntu: 83 Python tests passed, 4 skipped. Windows: 76 passed, 11 skipped. The independent Go reference tests passed on both platforms, and `go mod tidy` left the committed `go.mod`/`go.sum` unchanged. This run covers POSIX source/output parent-swap defenses, extraction destination-root replacement detection, Windows source/output junction checks, source replacement and metadata-change tests, Zstandard frame/window validation and strict compression-size validation, writer-side aggregate input-budget checks, streamed POSIX source enumeration, source-entry memory bounds, and per-file extraction atomicity. The Ubuntu fuzz-smoke job completed 130,333 parser/manifest iterations and 1,801,809 Zstandard iterations without a reported crash; the generated corpus is retained as a 30-day artifact.
 - macOS: out of scope for current development; no compatibility or support claim.
 - Android Termux: not yet tested on a real device.
 
@@ -45,7 +45,7 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 
 - [x] Inspect the extraction algorithm and document explicit per-platform invariants for directory creation and file publication.
 - [x] Implement POSIX directory-handle traversal for extraction, source enumeration, and archive-output parent publication using no-follow operations.
-- [ ] Compare the extraction destination-root path identity with the opened root directory handle at operation checkpoints; abort when a replacement is observed (implementation committed; awaiting CI regression evidence).
+- [x] Compare the extraction destination-root path identity with the opened root directory handle at operation checkpoints; abort when a replacement is observed. The controlled root-swap regression passed on Ubuntu in run `52443944378`.
 - [x] Add static Windows reparse-point detection using `lstat` file attributes, including junctions, to source-tree, output-parent, destination-root/ancestor, and extraction-parent checks.
 - [ ] Investigate Windows handle-based traversal and reparse-point/junction detection. Static checks remain vulnerable to concurrent path replacement; do not assume Python `dir_fd` behavior is portable to Windows.
 - [ ] Decide whether unsupported or insufficiently safe filesystem/platform combinations should fail closed.
