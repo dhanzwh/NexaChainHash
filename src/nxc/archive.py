@@ -563,6 +563,7 @@ def _extract_posix(f, h, manifest, records, data_key, root):
                     raise ArchiveError(f"refusing to overwrite existing path: {item['path']}")
             finally:
                 os.close(parent_fd)
+        _assert_extraction_root_identity(root, root_fd)
 
         for item in manifest["files"]:
             parts = item["path"].split("/")

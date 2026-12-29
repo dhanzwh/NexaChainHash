@@ -207,7 +207,7 @@ JCS canonicalization MUST be checked against the original plaintext bytes. Parsi
 
 ### 8.1 Portable path and filename policy
 
-NXC v1.0 uses a deliberately conservative path policy so an archive has the same path identity on Windows, Linux, macOS, and Android filesystems.
+NXC v1.0 uses a deliberately conservative path policy so an archive has the same path identity across Windows, Linux, and Android filesystem conventions. macOS implementation and compatibility work are outside the current project scope.
 
 #### Unicode normalization and encoding
 

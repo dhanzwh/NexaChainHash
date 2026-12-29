@@ -20,11 +20,11 @@ NXC is an experimental executable CLI prototype with an unfrozen candidate forma
 7. Preserve CPU-only functionality when adding acceleration.
 8. Document platform-specific assumptions and fallback behavior.
 9. Never claim a feature is secure solely because it uses a recognized algorithm.
-10. Keep development and conformance tests headless and command-line driven. Plan for Windows, Linux, macOS, and Android Termux; document prerequisites and do not claim platform support without test evidence.
+10. Keep development and conformance tests headless and command-line driven. Plan for Windows and Linux, with Android Termux as a later device-validation target; macOS is out of scope. Document prerequisites and do not claim platform support without test evidence.
 11. Use the Unicode version and path collision rules pinned by the format specification. Do not substitute host-locale case conversion or filesystem normalization for format-defined behavior.
 12. Each separate archive-access operation MUST require explicit password entry. Do not persist or automatically reuse passwords, KEKs, or unwrapped master keys. Avoid command-line arguments and environment variables for interactive secrets; never log secret material.
 13. Keep secret buffers short-lived, minimize copies, and clear mutable buffers on a best-effort basis. Never claim guaranteed erasure from RAM, swap, crash dumps, or runtime-managed copies.
-14. Keep all tests headless and command-line driven. Run on Windows, Linux, macOS, and Android Termux where available, and report actual platform results rather than extrapolating support.
+14. Keep all tests headless and command-line driven. Run on Windows and Linux, and on Android Termux when device validation is available. macOS is out of scope. Report actual platform results rather than extrapolating support.
 
 ## Changes to the format
 
