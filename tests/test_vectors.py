@@ -7,7 +7,7 @@ from pathlib import Path
 
 from nxc.archive import inspect_archive
 from nxc.crypto import argon2id, aead_decrypt, aead_encrypt, hkdf_sha512
-from nxc.format import FormatError, pack_record, unpack_record
+from nxc.format import FormatError, RECORD, pack_record, unpack_record
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "fixtures" / "nxc-v1-complete.bin"
@@ -89,6 +89,11 @@ def test_compressed_record_payload_must_be_smaller_than_plaintext():
     assert unpack_record(smaller, 0, 76).payload_length == 9
 
     for payload_length in (10, 11):
-        invalid = pack_record(1, 0, object_id, 0, 1, 10, payload_length, nonce)
+        with pytest.raises(FormatError, match="smaller than plaintext"):
+            pack_record(1, 0, object_id, 0, 1, 10, payload_length, nonce)
+
+        invalid = RECORD.pack(
+            1, 0, 0, 0, object_id, 0, 1, 0, 10, payload_length, nonce
+        )
         with pytest.raises(FormatError, match="smaller than plaintext"):
             unpack_record(invalid, 0, 76)
