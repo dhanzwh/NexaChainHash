@@ -30,6 +30,16 @@ def _stat_is_reparse_point(info):
     return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & reparse_flag)
 
 
+
+def _fsync_directory(directory_fd, description):
+    """Persist directory-entry or directory-metadata changes where supported."""
+    try:
+        os.fsync(directory_fd)
+    except OSError as exc:
+        raise ArchiveError(f"unable to confirm {description} durability: {exc}") from exc
+
+
+
 def _open_existing_absolute_directory(path):
     if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
         raise ArchiveError("platform lacks no-follow directory operations")
@@ -211,6 +221,7 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
     try:
         if os.name == "posix":
             parent_fd=_open_existing_absolute_directory(out.parent)
+            _fsync_directory(parent_fd, "archive output parent before creation")
             parent_stat=os.fstat(parent_fd)
             parent_identity=(parent_stat.st_dev,parent_stat.st_ino)
             try:
@@ -294,6 +305,7 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
             published=True
             os.unlink(tmp_name,dir_fd=parent_fd)
             tmp_name=None
+            _fsync_directory(parent_fd, "archive output parent after publication")
             try:
                 current_parent=out.parent.lstat()
                 current_identity=(current_parent.st_dev,current_parent.st_ino)
@@ -314,8 +326,11 @@ def create_archive(output, sources, password: str, kdf_profile=(KDF_MEMORY,KDF_P
             try: os.close(fd)
             except OSError: pass
         if parent_fd is not None and published:
-            try: os.unlink(out.name,dir_fd=parent_fd)
-            except OSError: pass
+            try:
+                os.unlink(out.name,dir_fd=parent_fd)
+                _fsync_directory(parent_fd, "archive output parent after failed-publication cleanup")
+            except OSError:
+                pass
         if parent_fd is not None and tmp_name is not None and tmp_created:
             try: os.unlink(tmp_name,dir_fd=parent_fd)
             except OSError: pass
@@ -483,10 +498,14 @@ def _open_absolute_directory(path):
             try:
                 child = os.open(part, flags, dir_fd=current)
             except FileNotFoundError:
+                created = False
                 try:
                     os.mkdir(part, mode=0o755, dir_fd=current)
+                    created = True
                 except FileExistsError:
                     pass
+                if created:
+                    _fsync_directory(current, "destination parent after directory creation")
                 child = os.open(part, flags, dir_fd=current)
             os.close(current)
             current = child
@@ -516,10 +535,14 @@ def _open_child_directory(parent_fd, name, create):
     except FileNotFoundError:
         if not create:
             raise
+        created = False
         try:
             os.mkdir(name, mode=0o755, dir_fd=parent_fd)
+            created = True
         except FileExistsError:
             pass
+        if created:
+            _fsync_directory(parent_fd, "destination parent after directory creation")
         try:
             return os.open(name, flags, dir_fd=parent_fd)
         except OSError as exc:
@@ -544,6 +567,7 @@ def _open_relative_parent(root_fd, parts, create):
 def _extract_posix(f, h, manifest, records, data_key, root):
     root_fd = _open_absolute_directory(root)
     try:
+        _fsync_directory(root_fd, "extraction destination root before writing")
         _assert_extraction_root_identity(root, root_fd)
         # Existing parents are opened by handle; absent parents are created
         # beneath the already-open root, never by re-resolving an absolute path.
@@ -575,6 +599,7 @@ def _extract_posix(f, h, manifest, records, data_key, root):
                         os.mkdir(leaf, mode=0o755, dir_fd=parent_fd)
                     except FileExistsError as exc:
                         raise ArchiveError(f"refusing to overwrite existing path: {item['path']}") from exc
+                    _fsync_directory(parent_fd, "extraction parent after directory creation")
                     _assert_extraction_root_identity(root, root_fd)
                     continue
 
@@ -587,12 +612,12 @@ def _extract_posix(f, h, manifest, records, data_key, root):
                             rec = records[int(chunk["sequence"])]
                             out.write(_read_data(f, h, rec, data_key))
                         out.flush()
-                        os.fsync(out.fileno())
                         if item["mode"] is not None:
                             os.fchmod(out.fileno(), item["mode"] & 0o777)
                         if item["mtime_ns"] is not None:
                             ns = int(item["mtime_ns"])
                             os.utime(out.fileno(), ns=(ns, ns))
+                        os.fsync(out.fileno())
                     os.link(temp_name, leaf, src_dir_fd=parent_fd,
                             dst_dir_fd=parent_fd, follow_symlinks=False)
                 finally:
@@ -600,6 +625,7 @@ def _extract_posix(f, h, manifest, records, data_key, root):
                         os.unlink(temp_name, dir_fd=parent_fd)
                     except FileNotFoundError:
                         pass
+                _fsync_directory(parent_fd, "extraction parent after file publication")
             finally:
                 os.close(parent_fd)
             _assert_extraction_root_identity(root, root_fd)
@@ -618,9 +644,11 @@ def _extract_posix(f, h, manifest, records, data_key, root):
                 if item["mtime_ns"] is not None:
                     ns = int(item["mtime_ns"])
                     os.utime(directory_fd, ns=(ns, ns))
+                _fsync_directory(directory_fd, "extracted directory metadata")
             finally:
                 os.close(directory_fd)
             _assert_extraction_root_identity(root, root_fd)
+        _fsync_directory(root_fd, "extraction destination root after completion")
         _assert_extraction_root_identity(root, root_fd)
         return root
     finally:

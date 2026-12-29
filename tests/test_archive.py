@@ -727,6 +727,92 @@ def test_create_rejects_output_parent_swap_after_open(tmp_path, monkeypatch):
     assert list(outside.iterdir()) == []
 
 
+@pytest.mark.skipif(os.name != "posix", reason="POSIX directory fsync")
+def test_extract_syncs_directory_entries_and_restored_metadata(tmp_path, sample, monkeypatch):
+    import nxc.archive as archive_module
+
+    archive = tmp_path / "directory-fsync.nxc"
+    create_archive(archive, [sample], PASSWORD, kdf_profile=(65536, 2, 1))
+
+    events = []
+    real_fsync = os.fsync
+    real_fchmod = os.fchmod
+    real_utime = os.utime
+
+    def recording_fsync(fd):
+        events.append(("fsync", fd, os.fstat(fd).st_mode))
+        return real_fsync(fd)
+
+    def recording_fchmod(fd, mode):
+        events.append(("fchmod", fd, os.fstat(fd).st_mode))
+        return real_fchmod(fd, mode)
+
+    def recording_utime(path, *args, **kwargs):
+        if isinstance(path, int):
+            events.append(("utime", path, os.fstat(path).st_mode))
+        return real_utime(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "fsync", recording_fsync)
+    monkeypatch.setattr(os, "fchmod", recording_fchmod)
+    monkeypatch.setattr(os, "utime", recording_utime)
+
+    destination = tmp_path / "durable-out"
+    extract_archive(archive, destination, PASSWORD)
+
+    directory_syncs = [
+        event for event in events
+        if event[0] == "fsync" and stat.S_ISDIR(event[2])
+    ]
+    assert directory_syncs
+    # Every descriptor receiving restored mode/time metadata must be synced
+    # after the final metadata operation on that same descriptor.
+    metadata_fds = {event[1] for event in events if event[0] in {"fchmod", "utime"}}
+    for fd in metadata_fds:
+        metadata_positions = [
+            index for index, event in enumerate(events)
+            if event[1] == fd and event[0] in {"fchmod", "utime"}
+        ]
+        sync_positions = [
+            index for index, event in enumerate(events)
+            if event[1] == fd and event[0] == "fsync"
+        ]
+        assert sync_positions and max(sync_positions) > max(metadata_positions)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX directory fsync")
+def test_directory_fsync_failure_is_reported(tmp_path, monkeypatch):
+    import nxc.archive as archive_module
+
+    directory_fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        def fail_fsync(_fd):
+            raise OSError("simulated directory fsync failure")
+
+        monkeypatch.setattr(os, "fsync", fail_fsync)
+        with pytest.raises(ArchiveError, match="unable to confirm test directory durability"):
+            archive_module._fsync_directory(directory_fd, "test directory")
+    finally:
+        os.close(directory_fd)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX archive output directory fsync")
+def test_create_syncs_archive_output_parent_after_publication(tmp_path, sample, monkeypatch):
+    import nxc.archive as archive_module
+
+    calls = []
+    original = archive_module._fsync_directory
+
+    def recording(directory_fd, description):
+        calls.append(description)
+        return original(directory_fd, description)
+
+    monkeypatch.setattr(archive_module, "_fsync_directory", recording)
+    output = tmp_path / "synced-output.nxc"
+    create_archive(output, [sample], PASSWORD, kdf_profile=(65536, 2, 1))
+
+    assert "archive output parent after publication" in calls
+
+
 
 def test_create_input_budget_rejects_excessive_entry_count():
     from nxc.archive import _validate_input_limits, MAX_LOCAL_ENTRIES
