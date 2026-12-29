@@ -48,7 +48,7 @@ Relevant Microsoft references:
 - [x] Validate single-component names and idempotent handle close.
 - [x] Run these tests on Windows CI (run 52448625900).
 - [ ] Open the initial destination from a verified volume/share root and walk every ancestor by handle.
-- [ ] Replace a pathname after opening the parent and prove relative operations remain anchored to the original handle.
+- [x] Replace a pathname after opening a component and prove subsequent relative directory/file operations remain anchored to the original handle (Windows CI run 52451610503).
 - [x] Implement relative directory/file creation and no-overwrite same-parent hard-link publication; mark the staged name for deletion by handle.
 - [x] Verify root-path replacement does not redirect relative directory creation or file publication.
 - [ ] Test cleanup and error translation on every failure path, including hard-link failure after temp creation and disposition failure after link creation.
