@@ -52,6 +52,8 @@ Do not use this experimental build to protect sensitive data. No implementation 
 
 ## Documentation
 
+- [Continuation and maintainer handoff](docs/continuation.md)
+- [Repository agent guide](AGENTS.md)
 - [Architecture](docs/architecture.md)
 - [Threat model](docs/threat-model.md)
 - [NXC v1 format specification](docs/format-v1-spec.md)
