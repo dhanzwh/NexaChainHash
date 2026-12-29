@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Security and implementation
+- Added handle-based staged file writing with partial-write handling and FlushFileBuffers to the Windows filesystem POC. This flushes file data, not parent directory entries; the POC is still not integrated into archive operations.
 - Added Windows POC tests for no-overwrite directory/file creation, idempotent handle closure, hard-link collision behavior, and explicit reporting when publication succeeds but temporary-name deletion cannot be marked.
 - Added a local-drive Windows directory-tree walk from the volume root. Every path component is opened relative to the preceding handle; intermediate handles request traversal/read rights and the final handle requests child-creation rights. Reparse-point components are rejected. UNC and volume-GUID paths are currently unsupported.
 - Extended the Windows handle-relative POC with relative directory/file creation and same-parent NTFS hard-link publication using no-overwrite semantics; the temporary name is marked for deletion by handle. The POC remains isolated from archive operations.
@@ -29,7 +30,7 @@
 - Added Atheris smoke fuzzing for framing/manifest validation and bounded Zstandard decoding. Ubuntu CI runs each target for 10 seconds and retains generated corpora as 30-day artifacts.
 - Updated the Go reference implementation to Go 1.26.0 and `golang.org/x/crypto` 0.62.0; pinned `golang.org/x/sys` and `x/crypto` checksums in `go.sum`.
 - Updated GitHub Actions to v7 and enabled weekly Dependabot proposals for Python, Go modules, and workflow actions.
-- Current full test evidence: Ubuntu 97 passed / 28 skipped; Windows 111 passed / 14 skipped (run [52452305503](https://github.com/dhanzwh/NexaChainHash/actions/runs/52452305503)). The independent Go reference tests and `go mod tidy` checksum-drift check passed on both platforms. The Ubuntu fuzz-smoke job completed 98,335 framing/manifest iterations, 46,085 full record-scanner iterations, and 1,306,379 Zstandard iterations without a reported crash; its generated corpora are retained as a 30-day artifact. The scanner target stubs KDF/AEAD and does not fuzz cryptographic implementation.
+- Current full test evidence: Ubuntu 97 passed / 30 skipped; Windows 113 passed / 14 skipped (run [52452990266](https://github.com/dhanzwh/NexaChainHash/actions/runs/52452990266)). The independent Go reference tests and `go mod tidy` checksum-drift check passed on both platforms. The Ubuntu fuzz-smoke job completed 151,042 framing/manifest iterations, 166,114 full record-scanner iterations, and 2,152,296 Zstandard iterations without a reported crash; its generated corpora are retained as a 30-day artifact. The scanner target stubs KDF/AEAD and does not fuzz cryptographic implementation.
 - macOS is out of scope for current development. Android Termux is not currently verified by a device run.
 
 Historical milestone notes are retained here for traceability. The active task tracker is [the roadmap](docs/roadmap.md); no new Alpha milestone labels are being created.

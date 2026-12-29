@@ -50,6 +50,7 @@ Relevant Microsoft references:
 - [ ] Open the initial destination from a verified volume/share root and walk every ancestor by handle.
 - [x] Replace a pathname after opening a component and prove subsequent relative directory/file operations remain anchored to the original handle (Windows CI run 52451610503).
 - [x] Implement relative directory/file creation and no-overwrite same-parent hard-link publication; mark the staged name for deletion by handle.
+- [x] Write staged file bytes through the file handle with partial-write handling and flush via FlushFileBuffers; tests cover multi-megabyte data and empty files (Windows CI run 52452990266).
 - [x] Verify root-path replacement does not redirect relative directory creation or file publication.
 - [ ] Complete cleanup/error translation review for every failure path; no-overwrite collision and disposition failure are covered, but filesystem-specific behavior and additional injected native failures remain to be tested.
 - [ ] Add a policy/test matrix for NTFS versus filesystems without hard-link support.
