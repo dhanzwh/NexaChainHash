@@ -439,7 +439,7 @@ def test_extract_rejects_destination_root_replacement_during_extraction(
     # can still receive the in-flight file before the identity check aborts.
     extracted = moved_root / "source" / "hello.txt"
     assert extracted.is_file()
-    assert extracted.read_text(encoding="utf-8") == "NXC round-trip test\\n" * 1000
+    assert extracted.read_text(encoding="utf-8") == "NXC round-trip test\n" * 1000
 
 
 
