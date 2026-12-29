@@ -3,10 +3,25 @@ import subprocess
 
 import pytest
 
-from nxc.windows_fs import open_child_directory, open_directory
+from nxc.windows_fs import (
+    create_child_directory,
+    create_child_file,
+    open_child_directory,
+    open_directory,
+    rename_file_relative,
+)
 
 
 pytestmark = pytest.mark.skipif(os.name != "nt", reason="Windows native handle APIs")
+
+
+def _make_junction(link, target):
+    subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(link), str(target)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
 
 
 def test_open_child_directory_relative_to_parent_handle(tmp_path):
@@ -36,12 +51,7 @@ def test_open_child_directory_rejects_junction(tmp_path):
     target = tmp_path / "target"
     target.mkdir()
     junction = tmp_path / "junction"
-    subprocess.run(
-        ["cmd", "/c", "mklink", "/J", str(junction), str(target)],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
+    _make_junction(junction, target)
 
     with open_directory(tmp_path) as parent:
         with pytest.raises(OSError, match="reparse-point"):
@@ -52,12 +62,7 @@ def test_open_directory_rejects_junction_leaf(tmp_path):
     target = tmp_path / "target"
     target.mkdir()
     junction = tmp_path / "junction"
-    subprocess.run(
-        ["cmd", "/c", "mklink", "/J", str(junction), str(target)],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
+    _make_junction(junction, target)
 
     with pytest.raises(OSError, match="reparse-point"):
         open_directory(junction)
@@ -71,3 +76,40 @@ def test_directory_handle_close_is_idempotent(tmp_path):
     handle.close()
     with pytest.raises(ValueError, match="closed"):
         _ = handle.value
+
+
+def test_create_child_directory_is_relative_to_open_parent_after_path_swap(tmp_path):
+    root = tmp_path / "root"
+    detached = tmp_path / "detached"
+    outside = tmp_path / "outside"
+    root.mkdir()
+    outside.mkdir()
+
+    with open_directory(root) as parent:
+        root.rename(detached)
+        _make_junction(root, outside)
+        with create_child_directory(parent, "created"):
+            pass
+
+    assert (detached / "created").is_dir()
+    assert not (outside / "created").exists()
+
+
+def test_create_child_file_and_relative_no_overwrite_rename(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    existing = root / "existing.txt"
+    existing.write_text("keep", encoding="utf-8")
+
+    with open_directory(root) as parent:
+        with create_child_file(parent, "temporary.txt") as temporary:
+            with pytest.raises(OSError):
+                rename_file_relative(temporary, parent, "existing.txt")
+            assert (root / "temporary.txt").is_file()
+            assert existing.read_text(encoding="utf-8") == "keep"
+
+        with create_child_file(parent, "staged.txt") as staged:
+            rename_file_relative(staged, parent, "published.txt")
+
+    assert (root / "published.txt").is_file()
+    assert not (root / "staged.txt").exists()

@@ -1,9 +1,8 @@
-"""Windows handle-relative directory-open proof of concept.
+"""Isolated Windows handle-relative filesystem proof of concept.
 
-This module is deliberately isolated from archive operations until its
-behavior has been exercised on Windows CI. It uses NtCreateFile to open one
-child component relative to an already-open directory handle, then inspects
-the returned handle and rejects reparse points before it can be reused.
+This module is not yet wired into archive operations. It uses NtCreateFile
+RootDirectory-relative operations, opens reparse points themselves, and
+rejects them after querying attributes on the returned handle.
 """
 from __future__ import annotations
 
@@ -12,24 +11,38 @@ import os
 
 
 _FILE_LIST_DIRECTORY = 0x0001
+_FILE_ADD_FILE = 0x0002
+_FILE_ADD_SUBDIRECTORY = 0x0004
 _FILE_TRAVERSE = 0x0020
+_DELETE_CHILD = 0x0040
 _FILE_READ_ATTRIBUTES = 0x0080
+_FILE_WRITE_DATA = 0x0002
+_FILE_WRITE_ATTRIBUTES = 0x0100
+_DELETE = 0x00010000
 _SYNCHRONIZE = 0x00100000
 _FILE_SHARE_READ = 0x00000001
 _FILE_SHARE_WRITE = 0x00000002
 _FILE_SHARE_DELETE = 0x00000004
 _OPEN_EXISTING = 3
+_FILE_ATTRIBUTE_NORMAL = 0x00000080
 _FILE_ATTRIBUTE_DIRECTORY = 0x00000010
 _FILE_ATTRIBUTE_REPARSE_POINT = 0x00000400
 _FILE_FLAG_BACKUP_SEMANTICS = 0x02000000
 _FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000
 _FILE_OPEN = 1
+_FILE_CREATE = 2
 _FILE_DIRECTORY_FILE = 0x00000001
+_FILE_NON_DIRECTORY_FILE = 0x00000040
 _FILE_SYNCHRONOUS_IO_NONALERT = 0x00000020
 _FILE_OPEN_REPARSE_POINT = 0x00200000
 _OBJ_CASE_INSENSITIVE = 0x00000040
 _FILE_ATTRIBUTE_TAG_INFO_CLASS = 9
-
+_FILE_RENAME_INFO_CLASS = 3
+_DIRECTORY_ACCESS = (
+    _FILE_LIST_DIRECTORY | _FILE_ADD_FILE | _FILE_ADD_SUBDIRECTORY |
+    _FILE_TRAVERSE | _DELETE_CHILD | _FILE_READ_ATTRIBUTES | _SYNCHRONIZE
+)
+_SHARE_ACCESS = _FILE_SHARE_READ | _FILE_SHARE_WRITE | _FILE_SHARE_DELETE
 
 _API = None
 
@@ -77,6 +90,14 @@ def _load_api():
             ("ReparseTag", ctypes.c_ulong),
         ]
 
+    class _FileRenameInfo(ctypes.Structure):
+        _fields_ = [
+            ("ReplaceIfExists", ctypes.c_ubyte),
+            ("RootDirectory", ctypes.c_void_p),
+            ("FileNameLength", ctypes.c_uint32),
+            ("FileName", ctypes.c_wchar * 1),
+        ]
+
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     ntdll = ctypes.WinDLL("ntdll")
 
@@ -91,6 +112,10 @@ def _load_api():
         ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32,
     ]
     kernel32.GetFileInformationByHandleEx.restype = ctypes.c_int
+    kernel32.SetFileInformationByHandle.argtypes = [
+        ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32,
+    ]
+    kernel32.SetFileInformationByHandle.restype = ctypes.c_int
 
     ntdll.NtCreateFile.argtypes = [
         ctypes.POINTER(ctypes.c_void_p), ctypes.c_uint32,
@@ -109,6 +134,7 @@ def _load_api():
         "ObjectAttributes": _ObjectAttributes,
         "IoStatusBlock": _IoStatusBlock,
         "FileAttributeTagInfo": _FileAttributeTagInfo,
+        "FileRenameInfo": _FileRenameInfo,
     }
     return _API
 
@@ -126,7 +152,7 @@ def _query_attributes(handle) -> tuple[int, int]:
         handle, _FILE_ATTRIBUTE_TAG_INFO_CLASS, ctypes.byref(info), ctypes.sizeof(info)
     )
     if not ok:
-        raise _win_error("unable to query opened directory attributes")
+        raise _win_error("unable to query opened handle attributes")
     return int(info.FileAttributes), int(info.ReparseTag)
 
 
@@ -138,9 +164,26 @@ def _validate_directory_handle(handle, context: str) -> None:
         raise NotADirectoryError(f"opened object is not a directory: {context}")
 
 
-class DirectoryHandle:
-    """Owned Windows directory handle with explicit close semantics."""
+def _validate_file_handle(handle, context: str) -> None:
+    attributes, _tag = _query_attributes(handle)
+    if attributes & _FILE_ATTRIBUTE_REPARSE_POINT:
+        raise OSError(f"refusing reparse-point file: {context}")
+    if attributes & _FILE_ATTRIBUTE_DIRECTORY:
+        raise IsADirectoryError(f"opened object is a directory: {context}")
 
+
+def _validate_component(name: str) -> None:
+    if (
+        not isinstance(name, str)
+        or not name
+        or name in {".", ".."}
+        or any(ord(char) < 32 or char in '<>:"/\\|?*' for char in name)
+        or name.endswith((" ", "."))
+    ):
+        raise ValueError("child name must be one ordinary Windows path component")
+
+
+class _OwnedHandle:
     __slots__ = ("_handle",)
 
     def __init__(self, handle):
@@ -149,7 +192,7 @@ class DirectoryHandle:
     @property
     def value(self):
         if self._handle is None:
-            raise ValueError("directory handle is closed")
+            raise ValueError("handle is closed")
         return self._handle
 
     def close(self):
@@ -157,7 +200,7 @@ class DirectoryHandle:
             return
         handle, self._handle = self._handle, None
         if not _load_api()["kernel32"].CloseHandle(handle):
-            raise _win_error("unable to close directory handle")
+            raise _win_error("unable to close file handle")
 
     def __enter__(self):
         self.value
@@ -165,6 +208,14 @@ class DirectoryHandle:
 
     def __exit__(self, _exc_type, _exc, _tb):
         self.close()
+
+
+class DirectoryHandle(_OwnedHandle):
+    """Owned Windows directory handle with explicit close semantics."""
+
+
+class FileHandle(_OwnedHandle):
+    """Owned Windows file handle with explicit close semantics."""
 
 
 def open_directory(path) -> DirectoryHandle:
@@ -180,8 +231,8 @@ def open_directory(path) -> DirectoryHandle:
         raise ValueError("directory path must be a non-empty string")
     handle = api["kernel32"].CreateFileW(
         path,
-        _FILE_LIST_DIRECTORY | _FILE_TRAVERSE | _FILE_READ_ATTRIBUTES | _SYNCHRONIZE,
-        _FILE_SHARE_READ | _FILE_SHARE_WRITE | _FILE_SHARE_DELETE,
+        _DIRECTORY_ACCESS,
+        _SHARE_ACCESS,
         None,
         _OPEN_EXISTING,
         _FILE_FLAG_BACKUP_SEMANTICS | _FILE_FLAG_OPEN_REPARSE_POINT,
@@ -198,20 +249,12 @@ def open_directory(path) -> DirectoryHandle:
     return DirectoryHandle(handle)
 
 
-def open_child_directory(parent: DirectoryHandle, name: str) -> DirectoryHandle:
-    """Open one child directory relative to parent, rejecting reparse points."""
+def _open_relative(parent: DirectoryHandle, name: str, *, desired_access: int,
+                   disposition: int, create_options: int, file_attributes: int,
+                   is_directory: bool):
     if not isinstance(parent, DirectoryHandle):
         raise TypeError("parent must be a DirectoryHandle")
-    parent_handle = parent.value
-    if (
-        not isinstance(name, str)
-        or not name
-        or name in {".", ".."}
-        or any(ord(char) < 32 or char in '<>:"/\\|?*' for char in name)
-        or name.endswith((" ", "."))
-    ):
-        raise ValueError("child name must be one ordinary Windows path component")
-
+    _validate_component(name)
     api = _load_api()
     encoded_length = len(name.encode("utf-16-le"))
     name_buffer = ctypes.create_unicode_buffer(name)
@@ -222,7 +265,7 @@ def open_child_directory(parent: DirectoryHandle, name: str) -> DirectoryHandle:
     )
     object_attributes = api["ObjectAttributes"]()
     object_attributes.Length = ctypes.sizeof(object_attributes)
-    object_attributes.RootDirectory = parent_handle
+    object_attributes.RootDirectory = parent.value
     object_attributes.ObjectName = ctypes.pointer(unicode_name)
     object_attributes.Attributes = _OBJ_CASE_INSENSITIVE
     io_status = api["IoStatusBlock"]()
@@ -230,25 +273,94 @@ def open_child_directory(parent: DirectoryHandle, name: str) -> DirectoryHandle:
 
     status = api["ntdll"].NtCreateFile(
         ctypes.byref(child_handle),
-        _FILE_LIST_DIRECTORY | _FILE_TRAVERSE | _FILE_READ_ATTRIBUTES | _SYNCHRONIZE,
+        desired_access,
         ctypes.byref(object_attributes),
         ctypes.byref(io_status),
         None,
-        0x00000080,
-        _FILE_SHARE_READ | _FILE_SHARE_WRITE | _FILE_SHARE_DELETE,
-        _FILE_OPEN,
-        _FILE_DIRECTORY_FILE | _FILE_OPEN_REPARSE_POINT | _FILE_SYNCHRONOUS_IO_NONALERT,
+        file_attributes,
+        _SHARE_ACCESS,
+        disposition,
+        create_options | _FILE_OPEN_REPARSE_POINT | _FILE_SYNCHRONOUS_IO_NONALERT,
         None,
         0,
     )
     if status < 0:
         error_code = int(api["ntdll"].RtlNtStatusToDosError(status))
-        raise _win_error(f"unable to open child directory {name!r}", error_code)
+        raise _win_error(f"unable to open relative child {name!r}", error_code)
     if child_handle.value is None:
-        raise OSError(f"NtCreateFile returned no handle for child directory {name!r}")
+        raise OSError(f"NtCreateFile returned no handle for child {name!r}")
     try:
-        _validate_directory_handle(child_handle.value, name)
+        if is_directory:
+            _validate_directory_handle(child_handle.value, name)
+        else:
+            _validate_file_handle(child_handle.value, name)
     except Exception:
         api["kernel32"].CloseHandle(child_handle.value)
         raise
-    return DirectoryHandle(child_handle)
+    return child_handle
+
+
+def open_child_directory(parent: DirectoryHandle, name: str) -> DirectoryHandle:
+    """Open one existing child directory relative to parent, rejecting reparse points."""
+    handle = _open_relative(
+        parent, name,
+        desired_access=_DIRECTORY_ACCESS,
+        disposition=_FILE_OPEN,
+        create_options=_FILE_DIRECTORY_FILE,
+        file_attributes=_FILE_ATTRIBUTE_DIRECTORY,
+        is_directory=True,
+    )
+    return DirectoryHandle(handle)
+
+
+def create_child_directory(parent: DirectoryHandle, name: str) -> DirectoryHandle:
+    """Create one new child directory relative to parent; fail if it exists."""
+    handle = _open_relative(
+        parent, name,
+        desired_access=_DIRECTORY_ACCESS,
+        disposition=_FILE_CREATE,
+        create_options=_FILE_DIRECTORY_FILE,
+        file_attributes=_FILE_ATTRIBUTE_DIRECTORY,
+        is_directory=True,
+    )
+    return DirectoryHandle(handle)
+
+
+def create_child_file(parent: DirectoryHandle, name: str) -> FileHandle:
+    """Create one new regular child file relative to parent; fail if it exists."""
+    handle = _open_relative(
+        parent, name,
+        desired_access=_FILE_WRITE_DATA | _FILE_WRITE_ATTRIBUTES | _FILE_READ_ATTRIBUTES | _DELETE | _SYNCHRONIZE,
+        disposition=_FILE_CREATE,
+        create_options=_FILE_NON_DIRECTORY_FILE,
+        file_attributes=_FILE_ATTRIBUTE_NORMAL,
+        is_directory=False,
+    )
+    return FileHandle(handle)
+
+
+def rename_file_relative(file_handle: FileHandle, parent: DirectoryHandle, name: str) -> None:
+    """Rename an open file relative to parent without replacing an existing target."""
+    if not isinstance(file_handle, FileHandle):
+        raise TypeError("file_handle must be a FileHandle")
+    if not isinstance(parent, DirectoryHandle):
+        raise TypeError("parent must be a DirectoryHandle")
+    _validate_component(name)
+    api = _load_api()
+    encoded_name = name.encode("utf-16-le")
+    info_type = api["FileRenameInfo"]
+    name_offset = info_type.FileName.offset
+    buffer = ctypes.create_string_buffer(name_offset + len(encoded_name))
+    info = ctypes.cast(buffer, ctypes.POINTER(info_type)).contents
+    info.ReplaceIfExists = 0
+    info.RootDirectory = parent.value
+    info.FileNameLength = len(encoded_name)
+    ctypes.memmove(ctypes.addressof(info) + name_offset, encoded_name, len(encoded_name))
+    ok = api["kernel32"].SetFileInformationByHandle(
+        file_handle.value,
+        _FILE_RENAME_INFO_CLASS,
+        ctypes.byref(buffer),
+        ctypes.sizeof(buffer),
+    )
+    if not ok:
+        raise _win_error(f"unable to publish file as {name!r}")
