@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Security and implementation
+- Hardened header packing to reject non-bytes-like fields, invalid lengths, and binary representation errors through controlled FormatError results while accepting bytes-like inputs.
 - Added strict writer-side record packing validation. Invalid field types, binary ranges, metadata layouts, and DATA compression lengths now fail with FormatError before bytes are emitted; the writer reuses the parser's structural checks.
 - Added POSIX directory fsync after archive publication, extraction directory creation, extracted-file publication, and directory metadata restoration. Extracted file metadata is now applied before the file fsync. Directory-fsync errors abort with an explicit durability error; whole-extraction rollback is not provided.
 - Added POSIX extraction destination-root identity checks at operation checkpoints; extraction aborts when the root path no longer identifies the directory opened at the start.
@@ -22,7 +23,7 @@
 - Added Atheris smoke fuzzing for framing/manifest validation and bounded Zstandard decoding. Ubuntu CI runs each target for 10 seconds and retains generated corpora as 30-day artifacts.
 - Updated the Go reference implementation to Go 1.26.0 and `golang.org/x/crypto` 0.62.0; pinned `golang.org/x/sys` and `x/crypto` checksums in `go.sum`.
 - Updated GitHub Actions to v7 and enabled weekly Dependabot proposals for Python, Go modules, and workflow actions.
-- Current full test evidence: Ubuntu 95 passed / 4 skipped; Windows 85 passed / 14 skipped (run [52446007194](https://github.com/dhanzwh/NexaChainHash/actions/runs/52446007194)). The independent Go reference tests and `go mod tidy` checksum-drift check passed on both platforms. The Ubuntu fuzz-smoke job completed 207,205 parser/manifest iterations and 2,535,913 Zstandard iterations without a reported crash; its generated corpus is retained as a 30-day artifact.
+- Current full test evidence: Ubuntu 97 passed / 4 skipped; Windows 87 passed / 14 skipped (run [52446492129](https://github.com/dhanzwh/NexaChainHash/actions/runs/52446492129)). The independent Go reference tests and `go mod tidy` checksum-drift check passed on both platforms. The Ubuntu fuzz-smoke job completed 146,164 parser/manifest iterations and 1,907,252 Zstandard iterations without a reported crash; its generated corpus is retained as a 30-day artifact.
 - macOS is out of scope for current development. Android Termux is not currently verified by a device run.
 
 Historical milestone notes are retained here for traceability. The active task tracker is [the roadmap](docs/roadmap.md); no new Alpha milestone labels are being created.
