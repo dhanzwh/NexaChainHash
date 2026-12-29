@@ -113,3 +113,20 @@ def test_create_child_file_and_relative_no_overwrite_link(tmp_path):
 
     assert (root / "published.txt").is_file()
     assert not (root / "staged.txt").exists()
+
+def test_publish_file_link_stays_in_open_parent_after_path_swap(tmp_path):
+    root = tmp_path / "root"
+    detached = tmp_path / "detached"
+    outside = tmp_path / "outside"
+    root.mkdir()
+    outside.mkdir()
+
+    with open_directory(root) as parent:
+        root.rename(detached)
+        _make_junction(root, outside)
+        with create_child_file(parent, "staged.bin") as staged:
+            publish_file_link_in_parent(staged, "published.bin")
+
+    assert (detached / "published.bin").is_file()
+    assert not (outside / "published.bin").exists()
+    assert not (detached / "staged.bin").exists()
