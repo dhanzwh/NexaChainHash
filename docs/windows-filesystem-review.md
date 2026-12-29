@@ -1,6 +1,6 @@
 # Windows Handle-Relative Filesystem Review
 
-**Status:** research and design direction only. No Windows handle-relative implementation has been merged. Current Windows source, archive-output, and extraction paths remain path-based with static reparse-point checks and are vulnerable to concurrent replacement.
+**Status:** isolated proof of concept exists; no Windows handle-relative implementation has been integrated into archive operations. Current Windows source, archive-output, and extraction paths remain path-based with static reparse-point checks and are vulnerable to concurrent replacement.
 
 ## Why a native handle path is required
 
@@ -42,13 +42,15 @@ Relevant Microsoft references:
 ## Implementation plan
 
 ### Stage A: isolated proof of concept
-- Add a Windows-only helper module with safe handle ownership and close semantics.
-- Open a temporary directory from a volume-root handle, then open a child directory relative to its handle.
-- Create a junction/symlink under the parent and prove the child open returns a reparse handle that is rejected before traversal.
-- Replace a pathname after opening the parent and prove relative creation/rename remains anchored to the original handle.
-- Verify no-overwrite rename behavior when the target already exists.
-- Test error translation and handle cleanup on every failure path.
-- Run these tests on Windows CI before changing the archive implementation.
+- [x] Add a Windows-only helper module with explicit handle ownership and close semantics.
+- [x] Open an existing child directory relative to a retained parent handle.
+- [x] Inspect the opened handle with FileAttributeTagInfo and reject a junction/reparse point before it can be reused as a parent.
+- [x] Validate single-component names and idempotent handle close.
+- [x] Run these tests on Windows CI (run 52448625900).
+- [ ] Open the initial destination from a verified volume/share root and walk every ancestor by handle.
+- [ ] Replace a pathname after opening the parent and prove relative operations remain anchored to the original handle.
+- [ ] Implement relative directory/file creation and no-overwrite rename publication.
+- [ ] Test cleanup and error translation on every failure path.
 
 ### Stage B: extraction
 - Replace Windows path-based extraction traversal and publication with the helper.
