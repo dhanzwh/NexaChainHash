@@ -53,7 +53,7 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 - [x] Add and execute a controlled POSIX parent-replacement test proving an already-open directory handle does not redirect publication to a newly inserted symlink (assertion correction verified in run `52323860037`).
 - [x] Use same-directory temporary files and no-overwrite hard-link publication for POSIX archive output and extraction; tests reject symlinked output parents/leaves and detect a parent swap during archive creation (run `52328705119`).
 - [x] Clarify and test the per-file atomicity boundary: a file with a failed DATA authentication is not published, but previously completed files are not rolled back (run `52328269386`).
-- [ ] Review directory fsync durability, metadata restoration, crash behavior, and cleanup after failures.
+- [ ] Verify POSIX directory-fsync durability changes now implemented in main: parent sync after directory creation and file publication, file sync after metadata restoration, and directory sync after directory metadata changes. Awaiting CI evidence; Windows directory durability and crash cleanup remain unresolved.
 - [x] Update the threat model and CLI limitations to match demonstrated guarantees only.
 
 **Exit criteria:** no-follow behavior and failure modes are documented per platform; tests demonstrate the claimed boundary; unresolved races remain explicitly out of scope.
@@ -75,7 +75,7 @@ Goal: define and implement a defensible cross-platform extraction boundary witho
 - [ ] Review Windows source enumeration and file opening for equivalent handle-relative protections; current checks detect static reparse points but remain path-based.
 - [ ] Review residual source-tree races, Windows concurrent replacement, special files, and directory mutation semantics.
 - [x] Clean up operation-owned temporary archive files on ordinary exception paths and publish POSIX archive output through the opened parent directory handle.
-- [ ] Review crash/power-loss cleanup and the Windows path-based publication fallback.
+- [ ] Review crash/power-loss cleanup and the Windows path-based publication fallback. POSIX directory-entry fsync has been added but is not yet CI-verified.
 - [x] Restrict manifest permission metadata to ordinary 0777 bits; reject special permission bits and never restore setuid/setgid/sticky bits.
 - [ ] Review secret lifetime, exception paths, and best-effort cleanup without claiming guaranteed memory erasure.
 

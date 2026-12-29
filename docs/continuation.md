@@ -4,7 +4,7 @@
 
 **Repository:** https://github.com/dhanzwh/NexaChainHash  
 **Default branch:** main  
-**Last reviewed head:** 966eab50ad1286ba95daad0d1e82d67fb85383c9  
+**Last reviewed head:** 5c34fdc74289fe6dd351bdb80d97977f707158d9  
 **Project state:** experimental Python CLI and candidate encrypted archive format; not production-secure, not independently audited, and not frozen.
 
 ## Start here next session
@@ -52,7 +52,7 @@ Important implementation locations:
 - Windows source, output, and extraction handling remains path-based with static reparse-point/junction checks. Concurrent replacement remains possible.
 - Extraction is atomic per file, not transactional across the entire archive. Earlier files can remain if a later file fails.
 - Existing targets are not overwritten. Symlinks and special files are not restored. Ownership is not restored; only ordinary 0777 permission bits are considered.
-- Directory fsync / full crash durability, crash recovery, and cleanup after power loss remain unimplemented/unverified. File contents are fsynced before publication, but parent-directory entry durability is not yet guaranteed.
+- POSIX directory fsync is now implemented for archive-output publication, extraction directory creation, file publication, and restored directory metadata. Extracted file data and metadata are fsynced before publication. A directory-fsync failure aborts the operation with an ArchiveError; an extraction may already have published earlier files, so inspect the destination after any failed operation. This improves crash durability but is not a universal power-loss guarantee. Windows remains path-based and does not have equivalent directory-handle durability.
 
 ### Resource and parser limits
 Current local ceilings include 512 MiB Argon2 memory, 64 MiB manifest, 250,000 entries, 262,144 DATA records, and 1 TiB aggregate plaintext and DATA payload. Zstandard window/output is capped at 16 MiB. Keep writer and reader limits aligned.
@@ -71,7 +71,7 @@ Do not use those numbers as proof of security. Re-check live Actions before repo
 
 ## Next work, in priority order
 
-1. **POSIX durability review:** add explicit parent-directory fsync after directory creation and file publication; review fsync after directory metadata changes. Define behavior when directory fsync is unsupported or fails. Add tests with monkeypatched fsync calls to verify ordering and error handling. Document that this improves crash durability but cannot promise identical behavior on every filesystem.
+1. **Verify POSIX durability changes:** CI is pending for commits d4600e1, bbd3091, and 5c34fdc. Confirm Ubuntu tests cover directory fsync ordering, metadata-before-file-fsync, and explicit fsync failure handling before marking this work complete.
 2. **Windows handle-relative traversal:** investigate native Windows handle APIs/reparse-point semantics. Python dir_fd is not a portable substitute. If robust implementation is not practical, decide and document a conservative fail-closed policy for unsafe or unsupported destinations.
 3. **Crash cleanup/recovery:** define how stale .nxc-*.tmp and .nxc-extract-*.tmp files are handled without deleting files not owned by the current operation.
 4. **Parser/decompression review:** audit all untrusted lengths, offsets, counts, integer conversions, and arithmetic; expand fuzzing to full record scanning and authenticated footer validation.

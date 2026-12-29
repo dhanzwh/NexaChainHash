@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Security and implementation
+- Added POSIX directory fsync after archive publication, extraction directory creation, extracted-file publication, and directory metadata restoration. Extracted file metadata is now applied before the file fsync. Directory-fsync errors abort with an explicit durability error; whole-extraction rollback is not provided.
 - Added POSIX extraction destination-root identity checks at operation checkpoints; extraction aborts when the root path no longer identifies the directory opened at the start.
 - Hardened POSIX source-tree enumeration, archive-output publication, and extraction with directory-handle-relative operations and no-follow opens.
 - Added source identity checks covering device, inode, size, mode, modification time, and POSIX change time; reject source replacement and mutation detected during reads.
@@ -13,6 +14,7 @@
 - Clarified per-file extraction atomicity: a file is published only after its chunks authenticate, but earlier files are not rolled back if a later file fails.
 
 ### Tests and CI
+- Added POSIX regression coverage for directory fsync presence, metadata-before-fsync ordering, and explicit handling of directory-fsync failures. CI verification is pending.
 - Added and verified a controlled destination-root replacement regression test; the opened root descriptor prevents redirection and the path-identity check reports the replacement (Ubuntu CI run `52443944378`).
 - Removed macOS from the active development scope; no macOS CI, compatibility, or support claim is planned.
 - Added source/output parent-swap, source replacement, source mutation, metadata-change, junction, resource-limit, special-mode, Zstandard, and per-file extraction regression tests.
