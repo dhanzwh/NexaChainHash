@@ -339,12 +339,10 @@ def create_child_file(parent: DirectoryHandle, name: str) -> FileHandle:
     return FileHandle(handle)
 
 
-def rename_file_relative(file_handle: FileHandle, parent: DirectoryHandle, name: str) -> None:
-    """Rename an open file relative to parent without replacing an existing target."""
+def rename_file_in_parent(file_handle: FileHandle, name: str) -> None:
+    """Rename an open file within its existing parent without replacing a target."""
     if not isinstance(file_handle, FileHandle):
         raise TypeError("file_handle must be a FileHandle")
-    if not isinstance(parent, DirectoryHandle):
-        raise TypeError("parent must be a DirectoryHandle")
     _validate_component(name)
     api = _load_api()
     encoded_name = name.encode("utf-16-le")
@@ -353,7 +351,9 @@ def rename_file_relative(file_handle: FileHandle, parent: DirectoryHandle, name:
     buffer = ctypes.create_string_buffer(name_offset + len(encoded_name))
     info = ctypes.cast(buffer, ctypes.POINTER(info_type)).contents
     info.ReplaceIfExists = 0
-    info.RootDirectory = parent.value
+    # A simple name with a null RootDirectory is resolved in the source file's
+    # existing parent directory, keeping publication anchored to its open handle.
+    info.RootDirectory = None
     info.FileNameLength = len(encoded_name)
     ctypes.memmove(ctypes.addressof(info) + name_offset, encoded_name, len(encoded_name))
     ok = api["kernel32"].SetFileInformationByHandle(
@@ -363,4 +363,4 @@ def rename_file_relative(file_handle: FileHandle, parent: DirectoryHandle, name:
         ctypes.sizeof(buffer),
     )
     if not ok:
-        raise _win_error(f"unable to publish file as {name!r}")
+        raise _win_error(f"unable to rename file as {name!r}")
